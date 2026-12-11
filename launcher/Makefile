@@ -4,11 +4,12 @@
 # this file only names it.
 #---------------------------------------------------------------------------------
 APP_TITLE    := Mini Titanes 2
-APP_AUTHOR   := Iqbalriz
-APP_VERSION  := 0.1.0
+APP_AUTHOR   := jcampos6098-ops
+APP_VERSION  := 1.0.0
+ICON         := icon.jpg
 TARGET       := minititanes2_nx
 PORT_PAYLOAD := minititanes2_nx
-LAUNCHER_SOURCES :=
+LAUNCHER_SOURCES := source
 TOPDIR ?= $(CURDIR)
 A32    ?= $(TOPDIR)/../runtime
 include $(A32)/launcher/launcher.mk

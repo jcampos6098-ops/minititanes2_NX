@@ -20,7 +20,7 @@
  * holding the log's or the allocator's lock. Counters are reported later, from
  * the main loop.
  *
- * The addresses are for Teeny Titans 1.2.7's libil2cpp (Unity 2017.4.36f1). The
+ * The addresses are for Mini Titanes 2 1.1.10's libil2cpp (Unity 2018.4.27f1). The
  * handler's first words are checked before any of them is used. MIT.
  */
 #include <stdio.h>

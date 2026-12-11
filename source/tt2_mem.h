@@ -15,4 +15,7 @@ int dcr_apkcache_match(const char *real);
 ssize_t dcr_apkcache_read_slot(int slot, uint64_t off, void *buf, size_t n);
 size_t dcr_apkcache_purge(void);
 
+/* Auto-detect the main *.obb file in <root>/obb/ regardless of filename (source/dcr_main.c). */
+int tt2_find_main_obb(char *out, size_t cap);
+
 #endif

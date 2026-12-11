@@ -1,10 +1,10 @@
-/* dcr_setup_plan.c -- Teeny Titans's part of the first
+/* dcr_setup_plan.c -- Mini Titanes 2 part of the first
  * launch: its setup plan for the runtime's dcr_setup.c.
  *
- * The runtime's dcr_setup.c does the work from this plan: game.apk rewritten
+ * The runtime's dcr_setup.c does the work from this plan: the APK rewritten
  * stored when its assets/ are compressed, then the three libraries, then
  * classes.txt, then "Starting the game". The game's data is in the
- * expansion file (obb/), which Unity reads as it is.
+ * expansion file (obb/), which Unity reads automatically.
  *
  * .setup keys, which must not change: libmain.so, libunity.so, libil2cpp.so,
  * classes.txt. MIT.

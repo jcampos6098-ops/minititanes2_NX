@@ -48,6 +48,7 @@
 #include "gl_layer.h"
 #include "rt_applet.h"
 #include "so_util.h"
+#include "tt2_mem.h"
 #include "util.h"
 #include "watchdog.h"
 
@@ -187,45 +188,56 @@ static int resolve_natives(void) {
   return (U.initJni && U.recreateGfxState && U.render) ? 0 : -1;
 }
 
-/* The game's expansion files, main.<version>.<package>.obb then
- * patch.<version>.<package>.obb, from <game folder>/obb/ (dcr_path.c maps
+/* The game's expansion files (main or any *.obb, then optional patch.*.obb),
+ * from <game folder>/obb/ (dcr_path.c + port_path_fixup() map
  * /storage/emulated/0/Android/obb/<package>/ there), each to nativeFile as
- * the Android path. None found: the player is told, the engine goes on (it
- * shows its own "no data" error). */
+ * the Android path. None found: the player is told, the engine goes on. */
 #define OBB_DIR "/storage/emulated/0/Android/obb/" DCR_PKG_NAME
 static void give_obb_files(void) {
-  static const char *const kinds[] = {"main.", "patch."};
   char dir[320];
   rt_root_path(dir, sizeof dir, "obb");
   int given = 0;
-  for (int k = 0; k < 2; k++) {
-    DIR *d = opendir(dir);
-    if (!d)
-      break;
-    struct dirent *e;
-    char best[256] = "";
-    while ((e = readdir(d)) != NULL) {
-      const char *n = e->d_name;
-      const size_t len = strlen(n);
-      if (strncmp(n, kinds[k], strlen(kinds[k])) || len < 5 || strcasecmp(n + len - 4, ".obb") ||
-          !strstr(n, DCR_PKG_NAME))
-        continue;
-      if (!best[0] || strcmp(n, best) > 0) /* the newest version, if several */
-        snprintf(best, sizeof best, "%s", n);
-    }
-    closedir(d);
-    if (!best[0])
-      continue;
+
+  char main_obb[DCR_PATH_MAX];
+  if (tt2_find_main_obb(main_obb, sizeof main_obb)) {
+    const char *base = strrchr(main_obb, '/');
+    base = base ? base + 1 : main_obb;
     char path[400];
-    snprintf(path, sizeof path, "%s/%s", OBB_DIR, best);
+    snprintf(path, sizeof path, "%s/%.255s", OBB_DIR, base);
     JObj *s = jni_str(path);
     debugPrintf("[boot] nativeFile(%s)\n", path);
     U.file(g_jni_env, g_thiz, s);
     jni_release(s);
     given++;
   }
+
+  DIR *d = opendir(dir);
+  if (d) {
+    struct dirent *e;
+    char best_patch[256] = "";
+    while ((e = readdir(d)) != NULL) {
+      const char *n = e->d_name;
+      const size_t len = strlen(n);
+      if (strncmp(n, "patch.", 6) || len < 7 || strcasecmp(n + len - 4, ".obb") ||
+          !strstr(n, DCR_PKG_NAME))
+        continue;
+      if (!best_patch[0] || strcmp(n, best_patch) > 0)
+        snprintf(best_patch, sizeof best_patch, "%.255s", n);
+    }
+    closedir(d);
+    if (best_patch[0]) {
+      char path[400];
+      snprintf(path, sizeof path, "%s/%.255s", OBB_DIR, best_patch);
+      JObj *s = jni_str(path);
+      debugPrintf("[boot] nativeFile(%s)\n", path);
+      U.file(g_jni_env, g_thiz, s);
+      jni_release(s);
+      given++;
+    }
+  }
+
   if (!given)
-    debugPrintf("[boot] WARNING: no main.*.%s.obb in %s: the game's data is missing\n", DCR_PKG_NAME, dir);
+    debugPrintf("[boot] WARNING: no .obb found in %s (e.g. obb/obb.obb): game data is missing\n", dir);
 }
 
 int dcr_boot_run(void) {
@@ -234,9 +246,9 @@ int dcr_boot_run(void) {
   dcr_watchdog_start();     /* log flushing + hang reports from here on */
   dcr_watch_counters();     /* JIT, signal and GC counters in its reports (dcr_watch.c) */
   if (load_engine() != 0 || resolve_natives() != 0)
-    fatal_error("The engine did not start (see debug.log).\n\n"
-                "Check that libmain.so, libunity.so and libil2cpp.so come from the same\n"
-                "copy of Mini Titanes 2 as game.apk.");
+    fatal_error("El motor de Mini Titanes 2 no pudo iniciar (revisa debug.log).\n\n"
+                "Verifica que el .apk (ej. game.apk) y el .obb (ej. obb/obb.obb)\n"
+                "correspondan a la misma copia de Mini Titanes 2.");
 
   dcr_input_init();
   g_thiz = jni_singleton(C_PLAYER);

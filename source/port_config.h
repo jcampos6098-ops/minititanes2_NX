@@ -1,4 +1,4 @@
-/* port_config.h -- Teeny Titans' settings for the
+/* port_config.h -- Mini Titanes 2 settings for the
  * android32 runtime (taken over from aks796's dcr_sea_nx).
  *
  * Macros only: the runtime's C files, its assembly and the launcher all read
@@ -17,15 +17,15 @@
  * under-reserving shows up as so_load() -3 */
 #define PORT_SO_REGION_BYTES (64u * 1024 * 1024)
 
-/* The APK, by its package: it becomes game.apk. The game's data is in its
- * expansion file, main.<version>.com.turner.ttgfigures2.obb, in obb/ of the
- * game folder (dcr_path.c maps Android/obb/<package>/ there). */
+/* The APK, by its package (any filename). The game's data is in its expansion
+ * file (*.obb, any filename) inside obb/ of the game folder (dcr_path.c and
+ * port_path_fixup() map Android/obb/<package>/ there). */
 #define PORT_APK_DESC "Mini Titanes 2 (armeabi-v7a)"
 #define PORT_APK_ROLES                                                                        \
-  {.what = "Mini Titanes 2", .name = "game.apk",   \
-   .package = "com.turner.ttgfigures2", .flags = RT_APK_ADOPT}
-#define PORT_LAUNCHER_START_NOTE "(the first start unpacks the game's libraries from the APK)"
-#define PORT_LAUNCHER_BYLINE     "by Iqbalriz (the Switch port); the game by Grumpyface Studios / Cartoon Network"
+  {.what = "Mini Titanes 2", .name = "game.apk",                                              \
+   .package = "com.turner.ttgfigures2", .flags = RT_APK_HIGHEST_VERSION}
+#define PORT_LAUNCHER_START_NOTE "(el primer inicio extrae las librerias de Mini Titanes 2 desde el APK)"
+#define PORT_LAUNCHER_BYLINE     "v1.0.0 por jcampos6098-ops (basado en teenytitans_nx y android32)"
 
 /* ------------------------------------------------------------------ libc */
 #define RT_PROC_COMM        "turner.ttgfig2"

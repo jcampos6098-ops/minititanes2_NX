@@ -2,7 +2,7 @@
  * (the runtime's settings are in port_config.h).
  *
  * Unity 2018.4.27f1, IL2CPP backend, armeabi-v7a; the data is in the expansion
- * file (main.<version>.com.turner.ttgfigures2.obb). MIT.
+ * file (cualquier .obb en obb/). MIT.
  */
 #ifndef DCR_CONFIG_H
 #define DCR_CONFIG_H

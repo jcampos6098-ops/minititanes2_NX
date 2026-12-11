@@ -1,4 +1,4 @@
-/* dcr_watch.c -- Teeny Titans' part of the hang reports (the runtime's
+/* dcr_watch.c -- Mini Titanes 2 part of the hang reports (the runtime's
  * watchdog.c does the rest): the GC's thread suspensions (il2cpp_rt.c), printed
  * with each report. A rising counter means slow, not stuck. MIT.
  */

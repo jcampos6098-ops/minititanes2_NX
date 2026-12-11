@@ -3,6 +3,8 @@ build/
 *.nsp
 *.elf
 *.build
+*.log
+*.nro
 launcher/build/
 launcher/romfs/
 launcher/*.nro

@@ -1,7 +1,7 @@
-# build.ps1 -- build teenytitans_nx.nsp in the AArch32 toolchain container, from
+# build.ps1 -- build minititanes2_nx.nsp in the AArch32 toolchain container, from
 # Windows PowerShell. The same mounts as runtime/tools/docker_build.sh: this
 # folder at /work, the patched libnx32 (../libnx32/prefix) over the image's.
-#   .\build.ps1                  # teenytitans_nx.nsp and teenytitans_nx.build
+#   .\build.ps1                  # minititanes2_nx.nsp and minititanes2_nx.build
 #   .\build.ps1 clean
 #   .\build.ps1 rt-files         # what is built from where
 param([Parameter(ValueFromRemainingArguments = $true)] [string[]] $MakeArgs)

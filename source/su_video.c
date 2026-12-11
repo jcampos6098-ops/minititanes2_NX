@@ -37,6 +37,7 @@
 #include "dcr_time.h"
 #include "gl_layer.h"
 #include "rt_applet.h"
+#include "tt2_mem.h"
 #include "util.h"
 
 static char g_req_path[512];
@@ -399,20 +400,12 @@ static void resolve_relative(void) {
     return;
   const char *base = strrchr(g_req_path, '/');
   base = base ? base + 1 : g_req_path;
-  char dir[320], obb[640] = "", entry[300];
-  rt_root_path(dir, sizeof dir, "obb");
-  DIR *d = opendir(dir);
-  if (!d)
+  char obb[640] = "", entry[300];
+  if (!tt2_find_main_obb(obb, sizeof obb))
     return;
-  struct dirent *e;
-  while (!obb[0] && (e = readdir(d)) != NULL)
-    if (!strncmp(e->d_name, "main.", 5) && strlen(e->d_name) > 4 &&
-        !strcasecmp(e->d_name + strlen(e->d_name) - 4, ".obb"))
-      snprintf(obb, sizeof obb, "%s/%s", dir, e->d_name);
-  closedir(d);
   mz_zip_archive zip;
   memset(&zip, 0, sizeof zip);
-  if (!obb[0] || !mz_zip_reader_init_file(&zip, obb, 0))
+  if (!mz_zip_reader_init_file(&zip, obb, 0))
     return;
   snprintf(entry, sizeof entry, "assets/Videos/%s", base);
   const int idx = mz_zip_reader_locate_file(&zip, entry, NULL, 0);

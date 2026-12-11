@@ -1,4 +1,4 @@
-/* dcr_config.c -- Teeny Titans' settings: config.ini's
+/* dcr_config.c -- Mini Titanes 2 settings: config.ini's
  * options, on the runtime's INI engine (runtime/source/rt_cfg.c).
  *
  * The DcrConfig fields with no option here stay at "off" for the shared code
@@ -41,7 +41,7 @@ static const CfgOpt k_opts[] = {
      CFG_BOOL, NULL, &g_cfg.profile},
     CFG_ROW_BOOT_LOG("Show the start-up log on screen at every launch. Off: the screen stays\n"
                      "# dark until the game draws, and the log appears only while something is\n"
-                     "# being set up (first launch, a new game.apk or NRO).",
+                     "# being set up (first launch, a new .apk or NRO).",
                      &g_cfg.boot_log),
     {"debug", "log_sounds", "false",
      "Write every sound the game plays to debug.log (for a bug report about audio).",
