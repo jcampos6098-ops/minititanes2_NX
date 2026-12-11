@@ -37,27 +37,29 @@
 extern so_module il2cpp_mod;
 
 #if DCR_PATCH_IL2CPP_GC
-#define RVA_SUSPEND_HANDLER 0x1049d94u
-static const uint32_t k_guard_handler[4] = {0xe92d48f0u, 0xe28db010u, 0xe24dd008u, 0xe1a04000u};
-#define RVA_STOP_COUNT  0x13ff510u
-#define RVA_SIG_SUSPEND 0x13e1470u
-#define RVA_SIG_RESTART 0x13e1474u
-#define RVA_GC_THREADS  0x13ff520u
-#define RVA_ACK_SEM     0x1405958u
+/* Mini Titanes 2 (Unity 2018.4.27f1, libil2cpp.so BuildID f79c9d612a89a6e7e35f01818da043f166810f36) */
+#define RVA_SUSPEND_HANDLER 0x00490da4u
+static const uint32_t k_guard_handler[4] = {0xe92d4df0u, 0xe28db018u, 0xe24dd008u, 0xebfb2c05u};
+#define RVA_STOP_COUNT      0x0283ace0u
+#define RVA_RETRY_SIGNALS   0x0283ace8u
+#define RVA_SIG_SUSPEND     0x02750bf8u
+#define RVA_SIG_RESTART     0x02750bfcu
+#define RVA_GC_THREADS      0x0283acf4u
+#define RVA_ACK_SEM         0x028e7598u
 
-/* GC_Thread */
+/* GC_Thread (Unity 2018.4 Boehm GC: no tid field; bit 0 of last_stop_count is restarted flag) */
 typedef struct GcThread {
-  struct GcThread *next;
-  uintptr_t id; /* pthread_t */
-  int tid;
-  volatile uint32_t last_stop_count;
-  void *volatile stack_ptr;
+  struct GcThread *next;             /* +0x00 */
+  uintptr_t id;                      /* +0x04 (pthread_t) */
+  volatile uint32_t last_stop_count; /* +0x08 */
+  void *volatile stack_ptr;          /* +0x0c */
 } GcThread;
 
 typedef int (*fn_sem_post)(void *sem);
 
 static fn_sem_post g_sem_post;
 static volatile uint32_t *g_stop_count;
+static volatile int *g_retry_signals;
 static volatile int *g_sig_suspend, *g_sig_restart;
 static GcThread **g_threads;
 static void *g_ack_sem;
@@ -90,6 +92,7 @@ int dcr_il2cpp_install(void) {
   const uintptr_t b = (uintptr_t)il2cpp_mod.load_virtbase;
   if (dcr_guard_ok(&il2cpp_mod, RVA_SUSPEND_HANDLER, k_guard_handler, "GC suspend handler")) {
     g_stop_count = (volatile uint32_t *)(b + RVA_STOP_COUNT);
+    g_retry_signals = (volatile int *)(b + RVA_RETRY_SIGNALS);
     g_sig_suspend = (volatile int *)(b + RVA_SIG_SUSPEND);
     g_sig_restart = (volatile int *)(b + RVA_SIG_RESTART);
     g_threads = (GcThread **)(b + RVA_GC_THREADS);
@@ -102,8 +105,10 @@ int dcr_il2cpp_install(void) {
 }
 
 static GcThread *gc_lookup(const BThread *t) {
-  GcThread *me = g_threads[(uintptr_t)t & 0xff];
-  while (me && me->id != (uintptr_t)t)
+  const uintptr_t id = (uintptr_t)t;
+  const unsigned idx = (unsigned)(((id >> 16) ^ (id >> 8) ^ id) & 0xffu);
+  GcThread *me = g_threads[idx];
+  while (me && me->id != id)
     me = me->next;
   return me;
 }
@@ -120,7 +125,7 @@ static void gc_suspend(BThread *t) {
     return; /* not a GC thread: the collector does not wait for it */
   }
   const uint32_t stop = *g_stop_count;
-  if (me->last_stop_count == stop) {
+  if ((me->last_stop_count & ~1u) == stop) {
     g_n_retry++;
     return;
   }
@@ -150,19 +155,29 @@ static void gc_suspend(BThread *t) {
 }
 
 static void gc_restart(BThread *t) {
+  const int ack = g_retry_signals && *g_retry_signals;
   b_pause_lock();
+  if (ack) {
+    GcThread *me = gc_lookup(t);
+    if (me) {
+      me->last_stop_count = (*g_stop_count) | 1u;
+      __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    }
+  }
   if (t->gc_paused) {
     t->gc_paused = 0;
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
     svcSetThreadActivity(t->handle, ThreadActivity_Runnable);
   }
   b_pause_unlock();
+  if (ack)
+    g_sem_post(g_ack_sem);
   g_n_restart++;
 }
 
 /* Called by bionic_signal.c for every tkill/pthread_kill. */
 int port_gc_signal(BThread *t, int sig) {
-  if (!g_gc_ready || !t)
+  if (!g_gc_ready || !t || sig <= 0)
     return 0;
   if (sig == *g_sig_suspend) {
     gc_suspend(t);
