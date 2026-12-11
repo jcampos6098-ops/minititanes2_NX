@@ -21,9 +21,14 @@ jobs:
 
       - name: Clone and build libnx32
         run: |
+          set -euo pipefail
           git clone https://github.com/aks796/libnx32.git ../libnx32
-          chmod +x ../libnx32/build.sh
-          ../libnx32/build.sh
+          LIBNX32_SRC="$(cd ../libnx32 && pwd)"
+          chmod +x "$LIBNX32_SRC/build_libnx32.sh"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --platform linux/amd64 \
+            -v "$LIBNX32_SRC:/work" -w /work \
+            ghcr.io/vita2hos/devcontainer/vita2hos:latest \
+            bash -lc ./build_libnx32.sh
           test -f ../libnx32/prefix/lib/libnx.a
           test -f ../libnx32/prefix/include/switch.h
 
@@ -40,20 +45,31 @@ jobs:
           test -f portlibs32/lib/libEGL.a
 
       - name: Build 32-bit payload (NSP)
-        env:
-          DCR_TOOLCHAIN_IMAGE: ghcr.io/vita2hos/devcontainer/vita2hos:latest
         run: |
-          chmod +x build.sh runtime/tools/docker_build.sh
-          ./build.sh
+          set -euo pipefail
+          LIBNX32="$(cd ../libnx32/prefix && pwd)"
+          NXD=/opt/devkitpro/libnx32
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --platform linux/amd64 \
+            -v "$PWD:/work" -w /work \
+            -v "$LIBNX32/include/switch:$NXD/include/switch:ro" \
+            -v "$LIBNX32/include/switch.h:$NXD/include/switch.h:ro" \
+            -v "$LIBNX32/lib/libnx.a:$NXD/lib/libnx.a:ro" \
+            -v "$LIBNX32/lib/libnxd.a:$NXD/lib/libnxd.a:ro" \
+            ghcr.io/vita2hos/devcontainer/vita2hos:latest \
+            bash -lc 'exec make -j"$(nproc)"'
           test -f teenytitans_nx.nsp
           test -f teenytitans_nx.build
 
       - name: Build 64-bit launcher (NRO)
-        env:
-          DCR_LAUNCHER_IMAGE: devkitpro/devkita64:latest
         run: |
-          chmod +x launcher/build.sh runtime/launcher/build.sh
-          ./launcher/build.sh
+          set -euo pipefail
+          mkdir -p launcher/romfs
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --platform linux/amd64 \
+            -v "$PWD:/work" \
+            -v "$PWD/runtime:/runtime:ro" \
+            -w /work/launcher \
+            devkitpro/devkita64:latest \
+            bash -lc 'exec make -j"$(nproc)" A32=/runtime'
           test -f launcher/teenytitans_nx.nro
           ls -lh launcher/teenytitans_nx.nro
 
