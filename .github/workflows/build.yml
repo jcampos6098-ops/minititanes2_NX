@@ -1,0 +1,65 @@
+name: Build Switch NRO
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Pull Docker toolchains
+        run: |
+          docker pull ghcr.io/vita2hos/devcontainer/vita2hos:latest
+          docker pull devkitpro/devkita64:latest
+
+      - name: Clone and build libnx32
+        run: |
+          git clone https://github.com/aks796/libnx32.git ../libnx32
+          chmod +x ../libnx32/build.sh
+          ../libnx32/build.sh
+          test -f ../libnx32/prefix/lib/libnx.a
+          test -f ../libnx32/prefix/include/switch.h
+
+      - name: Download mesa32 into portlibs32
+        run: |
+          set -euo pipefail
+          TMP="$(mktemp -d)"
+          URL="https://github.com/aks796/mesa32/releases/download/release/mesa32.zip"
+          curl -fL "$URL" -o "$TMP/mesa32.zip"
+          unzip -q "$TMP/mesa32.zip" -d "$TMP"
+          mkdir -p portlibs32
+          cp -R "$TMP/mesa32/lib" "$TMP/mesa32/include" portlibs32/
+          rm -rf "$TMP"
+          test -f portlibs32/lib/libEGL.a
+
+      - name: Build 32-bit payload (NSP)
+        env:
+          DCR_TOOLCHAIN_IMAGE: ghcr.io/vita2hos/devcontainer/vita2hos:latest
+        run: |
+          chmod +x build.sh runtime/tools/docker_build.sh
+          ./build.sh
+          test -f teenytitans_nx.nsp
+          test -f teenytitans_nx.build
+
+      - name: Build 64-bit launcher (NRO)
+        env:
+          DCR_LAUNCHER_IMAGE: devkitpro/devkita64:latest
+        run: |
+          chmod +x launcher/build.sh runtime/launcher/build.sh
+          ./launcher/build.sh
+          test -f launcher/teenytitans_nx.nro
+          ls -lh launcher/teenytitans_nx.nro
+
+      - name: Upload NRO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: teenytitans_nx-nro
+          path: launcher/teenytitans_nx.nro
+          if-no-files-found: error
