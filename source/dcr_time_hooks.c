@@ -37,6 +37,17 @@
 
 extern so_module unity_mod;
 
+#if !DCR_TIME_ICALL_HOOKS
+
+void dcr_time_tick(void) {}
+
+int dcr_time_install(void) {
+  debugPrintf("[time] disabled (TT1 offsets)\n");
+  return 0;
+}
+
+#else
+
 #define FIXED_DELTA (1.0f / 60.0f)
 #define MIN_DELTA 0.001f
 #define MAX_DELTA 0.1f
@@ -141,9 +152,6 @@ int dcr_time_install(void) {
     g_set_fixeddelta = (fn_setf)(b + DCR_RVA_SetFixedDeltaTime), engine++;
   debugPrintf("[time] %d/4 TimeManager entry points bound\n", engine);
 
-#if !DCR_TIME_ICALL_HOOKS
-  return engine;
-#else
   /* All eleven guards first; install only if every one matches. */
   const int N = DCR_NSITES(DCR_TIME_SITES);
   for (int i = 0; i < N; i++)
@@ -163,5 +171,5 @@ int dcr_time_install(void) {
       }
   debugPrintf("[time] %d/%d Time icalls hooked; %d time offsets live\n", n, N, n + engine);
   return n + engine;
-#endif
 }
+#endif /* DCR_TIME_ICALL_HOOKS */

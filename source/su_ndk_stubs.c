@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <wchar.h>
 
+#include "bionic.h"
 #include "util.h"
 
 #define FIRST(name)                                                   \
@@ -225,4 +226,17 @@ int b_swscanf(const wchar_t *s, const wchar_t *fmt, ...) {
   const int n = vswscanf(s, fmt, ap);
   va_end(ap);
   return n;
+}
+
+int b_msync(void *addr, size_t len, int flags) {
+  (void)addr, (void)len, (void)flags;
+  FIRST("msync");
+  return 0;
+}
+
+void *b_sem_open(const char *name, int oflag, ...) {
+  (void)name, (void)oflag;
+  FIRST("sem_open");
+  b_set_errno(L_ENOSYS);
+  return (void *)-1;
 }

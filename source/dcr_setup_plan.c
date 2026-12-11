@@ -23,8 +23,8 @@ const RtSetupPlan port_setup_plan = {
     .libs = k_libs,
     .nlibs = sizeof k_libs / sizeof k_libs[0],
     .libs_what = "Unpacking the game's libraries",
-    .apk_requirement = "This port needs the 32-bit ARM (armeabi-v7a) build of Steven Universe:\n"
-                       "(com.turner.ttgfigures): use an APK with lib/armeabi-v7a.",
+    .apk_requirement = "This port needs the 32-bit ARM (armeabi-v7a) build of Mini Titanes 2:\n"
+                       "(com.turner.ttgfigures2): use an APK with lib/armeabi-v7a.",
     .libs_p0 = 820,
     .libs_p1 = 960,
     .classes_p0 = 960,

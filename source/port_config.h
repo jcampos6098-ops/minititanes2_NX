@@ -9,26 +9,26 @@
 #define PORT_CONFIG_H
 
 /* ------------------------------------------------------------------ the game */
-#define PORT_TITLE    "Teeny Titans"
-#define PORT_NAME     "teenytitans_nx"
-#define PORT_PACKAGE  "com.turner.ttgfigures"
-#define PORT_BANNER   "teenytitans_nx: Teeny Titans (Unity 2017.4.36f1 / IL2CPP, armeabi-v7a)"
-/* each module has a region: libil2cpp is 21 MB on disk, with room;
+#define PORT_TITLE    "Mini Titanes 2"
+#define PORT_NAME     "minititanes2_nx"
+#define PORT_PACKAGE  "com.turner.ttgfigures2"
+#define PORT_BANNER   "minititanes2_nx: Mini Titanes 2 (Unity 2018.4.27f1 / IL2CPP, armeabi-v7a)"
+/* each module has a region: libil2cpp is ~40.9 MB in memory, with room;
  * under-reserving shows up as so_load() -3 */
 #define PORT_SO_REGION_BYTES (64u * 1024 * 1024)
 
 /* The APK, by its package: it becomes game.apk. The game's data is in its
- * expansion file, main.<version>.com.turner.ttgfigures.obb, in obb/ of the
+ * expansion file, main.<version>.com.turner.ttgfigures2.obb, in obb/ of the
  * game folder (dcr_path.c maps Android/obb/<package>/ there). */
-#define PORT_APK_DESC "Teeny Titans (armeabi-v7a)"
+#define PORT_APK_DESC "Mini Titanes 2 (armeabi-v7a)"
 #define PORT_APK_ROLES                                                                        \
-  {.what = "Teeny Titans", .name = "game.apk",   \
-   .package = "com.turner.ttgfigures", .flags = RT_APK_ADOPT}
+  {.what = "Mini Titanes 2", .name = "game.apk",   \
+   .package = "com.turner.ttgfigures2", .flags = RT_APK_ADOPT}
 #define PORT_LAUNCHER_START_NOTE "(the first start unpacks the game's libraries from the APK)"
 #define PORT_LAUNCHER_BYLINE     "by Iqbalriz (the Switch port); the game by Grumpyface Studios / Cartoon Network"
 
 /* ------------------------------------------------------------------ libc */
-#define RT_PROC_COMM        "turner.ttgfigu"
+#define RT_PROC_COMM        "turner.ttgfig2"
 #define RT_DL_HAS_OPENSLES  0 /* FMOD falls back to its Java output (dcr_audio.c) */
 #define RT_ZLIB_HOLDBACK    0
 

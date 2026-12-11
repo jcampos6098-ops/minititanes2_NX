@@ -25,7 +25,9 @@
 
 extern so_module unity_mod;
 
+#if DCR_PATCH_CHOREOGRAPHER
 #define ARM_BX_LR 0xE12FFF1Eu
+#endif
 
 int dcr_guard_ok(so_module *mod, uint32_t rva, const uint32_t guard[4], const char *what) {
   const uint32_t *p = (const uint32_t *)((uintptr_t)mod->load_virtbase + rva);
@@ -45,6 +47,7 @@ int dcr_hook(so_module *mod, uint32_t rva, const uint32_t guard[4], void *dst, c
   return 1;
 }
 
+#if DCR_PATCH_CHOREOGRAPHER
 static int patch_ret(uint32_t rva, const uint32_t guard[4], const char *what) {
   if (!dcr_guard_ok(&unity_mod, rva, guard, what))
     return 0;
@@ -56,6 +59,7 @@ static int patch_ret(uint32_t rva, const uint32_t guard[4], const char *what) {
   debugPrintf("[patch] %s -> bx lr\n", what);
   return 1;
 }
+#endif
 
 void dcr_patches_apply(void) {
 #if DCR_PATCH_CHOREOGRAPHER
@@ -65,5 +69,7 @@ void dcr_patches_apply(void) {
   n += patch_ret(DCR_RVA_ChoreographerStopVSync, DCR_GUARD_ChoreographerStopVSync,
                  "ChoreographerStopVSync");
   debugPrintf("[patch] Choreographer: %d/2 patched\n", n);
+#else
+  debugPrintf("[patch] Choreographer disabled (TT1 offsets)\n");
 #endif
 }

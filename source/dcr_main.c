@@ -53,9 +53,9 @@ void port_report_boot(void) {
 }
 
 const char *port_apk_help(void) {
-  return "Copy the APK of your own Teeny Titans (armeabi-v7a) into that folder,\n"
+  return "Copy the APK of your own Mini Titanes 2 (armeabi-v7a) into that folder,\n"
          "under any name, and its expansion file\n"
-         "(main.<version>.com.turner.ttgfigures.obb) into obb/ there: the libraries\n"
+         "(main.<version>.com.turner.ttgfigures2.obb) into obb/ there: the libraries\n"
          "are unpacked from the APK on the first launch, the data is read from the OBB.";
 }
 
@@ -143,10 +143,12 @@ int port_load(const char *apk) {
 
   /* Patches and hooks go in before any engine code runs (init_array first). */
   dcr_patches_apply(); /* Choreographer VSYNC enable/stop -> bx lr */
+#if DCR_PATCH_FMOD
   if (dcr_config()->sound_priority)
     dcr_fmod_patch_voices(); /* FMOD: 64 real voices, not 32 (dcr_fmod.c) */
   if (dcr_config()->mix_48k)
     dcr_fmod_patch_rate(); /* FMOD mixes at 48 kHz, as on a phone (dcr_fmod.c) */
+#endif
 
   dcr_time_install(); /* 11 Time icalls + 4 TimeManager entries */
   dcr_vsync_init();   /* WaitVSync's mutex/cond/counter */

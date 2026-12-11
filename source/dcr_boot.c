@@ -235,7 +235,7 @@ int dcr_boot_run(void) {
   if (load_engine() != 0 || resolve_natives() != 0)
     fatal_error("The engine did not start (see debug.log).\n\n"
                 "Check that libmain.so, libunity.so and libil2cpp.so come from the same\n"
-                "copy of Teeny Titans as game.apk.");
+                "copy of Mini Titanes 2 as game.apk.");
 
   dcr_input_init();
   g_thiz = jni_singleton(C_PLAYER);

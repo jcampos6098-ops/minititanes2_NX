@@ -113,6 +113,7 @@ static void open_vsync_event(void) {
 
 int dcr_vsync_init(void) {
 #if !DCR_PATCH_VSYNC
+  debugPrintf("[vsync] disabled (TT1 offsets)\n");
   return -1;
 #else
   if (!dcr_guard_ok(&unity_mod, DCR_RVA_WaitVSync, DCR_GUARD_WaitVSync, "WaitVSync")) {

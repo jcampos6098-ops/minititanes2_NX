@@ -57,8 +57,8 @@ jobs:
             -v "$LIBNX32/lib/libnxd.a:$NXD/lib/libnxd.a:ro" \
             ghcr.io/vita2hos/devcontainer/vita2hos:latest \
             bash -lc 'exec make -j"$(nproc)"'
-          test -f teenytitans_nx.nsp
-          test -f teenytitans_nx.build
+          test -f minititanes2_nx.nsp
+          test -f minititanes2_nx.build
 
       - name: Build 64-bit launcher (NRO)
         run: |
@@ -70,12 +70,12 @@ jobs:
             -w /work/launcher \
             devkitpro/devkita64:latest \
             bash -lc 'exec make -j"$(nproc)" A32=/runtime'
-          test -f launcher/teenytitans_nx.nro
-          ls -lh launcher/teenytitans_nx.nro
+          test -f launcher/minititanes2_nx.nro
+          ls -lh launcher/minititanes2_nx.nro
 
       - name: Upload NRO artifact
         uses: actions/upload-artifact@v4
         with:
-          name: teenytitans_nx-nro
-          path: launcher/teenytitans_nx.nro
+          name: minititanes2_nx-nro
+          path: launcher/minititanes2_nx.nro
           if-no-files-found: error

@@ -73,6 +73,8 @@ extern const char sym_b___cxa_finalize[] __asm__("b___cxa_finalize");
 extern const char sym_b___gnu_Unwind_Find_exidx[] __asm__("b___gnu_Unwind_Find_exidx");
 extern const char sym_b___google_potentially_blocking_region_begin[] __asm__("b___google_potentially_blocking_region_begin");
 extern const char sym_b___google_potentially_blocking_region_end[] __asm__("b___google_potentially_blocking_region_end");
+extern const char sym_b___pthread_cleanup_pop[] __asm__("b___pthread_cleanup_pop");
+extern const char sym_b___pthread_cleanup_push[] __asm__("b___pthread_cleanup_push");
 extern const char sym_b___sF[] __asm__("b___sF");
 extern const char sym_b___stack_chk_fail[] __asm__("b___stack_chk_fail");
 extern const char sym_b___stack_chk_guard[] __asm__("b___stack_chk_guard");
@@ -83,11 +85,13 @@ extern const char sym_b__toupper_tab_[] __asm__("b__toupper_tab_");
 extern const char sym_b_abort[] __asm__("b_abort");
 extern const char sym_b_accept[] __asm__("b_accept");
 extern const char sym_b_access[] __asm__("b_access");
+extern const char sym_b_asctime[] __asm__("b_asctime");
 extern const char sym_b_bind[] __asm__("b_bind");
 extern const char sym_b_bsd_signal[] __asm__("b_bsd_signal");
 extern const char sym_b_btowc[] __asm__("b_btowc");
 extern const char sym_b_ceil[] __asm__("b_ceil");
 extern const char sym_b_ceilf[] __asm__("b_ceilf");
+extern const char sym_b_chdir[] __asm__("b_chdir");
 extern const char sym_b_chmod[] __asm__("b_chmod");
 extern const char sym_b_clearerr[] __asm__("b_clearerr");
 extern const char sym_b_clock[] __asm__("b_clock");
@@ -102,6 +106,7 @@ extern const char sym_b_dlclose[] __asm__("b_dlclose");
 extern const char sym_b_dlerror[] __asm__("b_dlerror");
 extern const char sym_b_dlopen[] __asm__("b_dlopen");
 extern const char sym_b_dlsym[] __asm__("b_dlsym");
+extern const char sym_b_dup[] __asm__("b_dup");
 extern const char sym_b_dup2[] __asm__("b_dup2");
 extern const char sym_b_eglChooseConfig[] __asm__("b_eglChooseConfig");
 extern const char sym_b_eglCreateContext[] __asm__("b_eglCreateContext");
@@ -122,12 +127,15 @@ extern const char sym_b_eglQuerySurface[] __asm__("b_eglQuerySurface");
 extern const char sym_b_eglSwapBuffers[] __asm__("b_eglSwapBuffers");
 extern const char sym_b_eglSwapInterval[] __asm__("b_eglSwapInterval");
 extern const char sym_b_eglTerminate[] __asm__("b_eglTerminate");
+extern const char sym_b_environ[] __asm__("b_environ");
 extern const char sym_b_execl[] __asm__("b_execl");
 extern const char sym_b_exit[] __asm__("b_exit");
 extern const char sym_b_fabsf[] __asm__("b_fabsf");
 extern const char sym_b_fclose[] __asm__("b_fclose");
 extern const char sym_b_fcntl[] __asm__("b_fcntl");
 extern const char sym_b_fdopen[] __asm__("b_fdopen");
+extern const char sym_b_feof[] __asm__("b_feof");
+extern const char sym_b_ferror[] __asm__("b_ferror");
 extern const char sym_b_fflush[] __asm__("b_fflush");
 extern const char sym_b_fgets[] __asm__("b_fgets");
 extern const char sym_b_flock[] __asm__("b_flock");
@@ -145,6 +153,7 @@ extern const char sym_b_freeaddrinfo[] __asm__("b_freeaddrinfo");
 extern const char sym_b_fscanf[] __asm__("b_fscanf");
 extern const char sym_b_fseek[] __asm__("b_fseek");
 extern const char sym_b_fstat[] __asm__("b_fstat");
+extern const char sym_b_fsync[] __asm__("b_fsync");
 extern const char sym_b_ftell[] __asm__("b_ftell");
 extern const char sym_b_ftruncate[] __asm__("b_ftruncate");
 extern const char sym_b_fwrite[] __asm__("b_fwrite");
@@ -153,10 +162,13 @@ extern const char sym_b_getaddrinfo[] __asm__("b_getaddrinfo");
 extern const char sym_b_getc[] __asm__("b_getc");
 extern const char sym_b_getcwd[] __asm__("b_getcwd");
 extern const char sym_b_getenv[] __asm__("b_getenv");
+extern const char sym_b_gethostbyaddr[] __asm__("b_gethostbyaddr");
 extern const char sym_b_gethostbyname[] __asm__("b_gethostbyname");
 extern const char sym_b_gethostname[] __asm__("b_gethostname");
 extern const char sym_b_getnameinfo[] __asm__("b_getnameinfo");
+extern const char sym_b_getpeername[] __asm__("b_getpeername");
 extern const char sym_b_getpid[] __asm__("b_getpid");
+extern const char sym_b_getpriority[] __asm__("b_getpriority");
 extern const char sym_b_getpwuid[] __asm__("b_getpwuid");
 extern const char sym_b_getsockname[] __asm__("b_getsockname");
 extern const char sym_b_getsockopt[] __asm__("b_getsockopt");
@@ -169,10 +181,12 @@ extern const char sym_b_inet_addr[] __asm__("b_inet_addr");
 extern const char sym_b_inet_aton[] __asm__("b_inet_aton");
 extern const char sym_b_inet_ntoa[] __asm__("b_inet_ntoa");
 extern const char sym_b_inet_ntop[] __asm__("b_inet_ntop");
+extern const char sym_b_inet_pton[] __asm__("b_inet_pton");
 extern const char sym_b_inflate[] __asm__("b_inflate");
 extern const char sym_b_inflateEnd[] __asm__("b_inflateEnd");
 extern const char sym_b_inflateInit2_[] __asm__("b_inflateInit2_");
 extern const char sym_b_ioctl[] __asm__("b_ioctl");
+extern const char sym_b_isatty[] __asm__("b_isatty");
 extern const char sym_b_kill[] __asm__("b_kill");
 extern const char sym_b_listen[] __asm__("b_listen");
 extern const char sym_b_localtime[] __asm__("b_localtime");
@@ -191,16 +205,20 @@ extern const char sym_b_mmap[] __asm__("b_mmap");
 extern const char sym_b_modf[] __asm__("b_modf");
 extern const char sym_b_modff[] __asm__("b_modff");
 extern const char sym_b_mprotect[] __asm__("b_mprotect");
+extern const char sym_b_msync[] __asm__("b_msync");
 extern const char sym_b_munmap[] __asm__("b_munmap");
 extern const char sym_b_nanosleep[] __asm__("b_nanosleep");
 extern const char sym_b_open[] __asm__("b_open");
 extern const char sym_b_opendir[] __asm__("b_opendir");
+extern const char sym_b_pclose[] __asm__("b_pclose");
 extern const char sym_b_perror[] __asm__("b_perror");
 extern const char sym_b_pipe[] __asm__("b_pipe");
 extern const char sym_b_poll[] __asm__("b_poll");
+extern const char sym_b_popen[] __asm__("b_popen");
 extern const char sym_b_prctl[] __asm__("b_prctl");
 extern const char sym_b_printf[] __asm__("b_printf");
 extern const char sym_b_pthread_attr_destroy[] __asm__("b_pthread_attr_destroy");
+extern const char sym_b_pthread_attr_getdetachstate[] __asm__("b_pthread_attr_getdetachstate");
 extern const char sym_b_pthread_attr_getstack[] __asm__("b_pthread_attr_getstack");
 extern const char sym_b_pthread_attr_init[] __asm__("b_pthread_attr_init");
 extern const char sym_b_pthread_attr_setdetachstate[] __asm__("b_pthread_attr_setdetachstate");
@@ -224,6 +242,7 @@ extern const char sym_b_pthread_getspecific[] __asm__("b_pthread_getspecific");
 extern const char sym_b_pthread_join[] __asm__("b_pthread_join");
 extern const char sym_b_pthread_key_create[] __asm__("b_pthread_key_create");
 extern const char sym_b_pthread_key_delete[] __asm__("b_pthread_key_delete");
+extern const char sym_b_pthread_kill[] __asm__("b_pthread_kill");
 extern const char sym_b_pthread_mutex_destroy[] __asm__("b_pthread_mutex_destroy");
 extern const char sym_b_pthread_mutex_init[] __asm__("b_pthread_mutex_init");
 extern const char sym_b_pthread_mutex_lock[] __asm__("b_pthread_mutex_lock");
@@ -233,10 +252,16 @@ extern const char sym_b_pthread_mutexattr_destroy[] __asm__("b_pthread_mutexattr
 extern const char sym_b_pthread_mutexattr_init[] __asm__("b_pthread_mutexattr_init");
 extern const char sym_b_pthread_mutexattr_settype[] __asm__("b_pthread_mutexattr_settype");
 extern const char sym_b_pthread_once[] __asm__("b_pthread_once");
+extern const char sym_b_pthread_rwlock_destroy[] __asm__("b_pthread_rwlock_destroy");
+extern const char sym_b_pthread_rwlock_init[] __asm__("b_pthread_rwlock_init");
+extern const char sym_b_pthread_rwlock_rdlock[] __asm__("b_pthread_rwlock_rdlock");
+extern const char sym_b_pthread_rwlock_unlock[] __asm__("b_pthread_rwlock_unlock");
+extern const char sym_b_pthread_rwlock_wrlock[] __asm__("b_pthread_rwlock_wrlock");
 extern const char sym_b_pthread_self[] __asm__("b_pthread_self");
 extern const char sym_b_pthread_setname_np[] __asm__("b_pthread_setname_np");
 extern const char sym_b_pthread_setschedparam[] __asm__("b_pthread_setschedparam");
 extern const char sym_b_pthread_setspecific[] __asm__("b_pthread_setspecific");
+extern const char sym_b_pthread_sigmask[] __asm__("b_pthread_sigmask");
 extern const char sym_b_ptrace[] __asm__("b_ptrace");
 extern const char sym_b_putc[] __asm__("b_putc");
 extern const char sym_b_putchar[] __asm__("b_putchar");
@@ -249,6 +274,7 @@ extern const char sym_b_readlink[] __asm__("b_readlink");
 extern const char sym_b_realpath[] __asm__("b_realpath");
 extern const char sym_b_recv[] __asm__("b_recv");
 extern const char sym_b_recvfrom[] __asm__("b_recvfrom");
+extern const char sym_b_recvmsg[] __asm__("b_recvmsg");
 extern const char sym_b_remove[] __asm__("b_remove");
 extern const char sym_b_rename[] __asm__("b_rename");
 extern const char sym_b_rintf[] __asm__("b_rintf");
@@ -261,9 +287,13 @@ extern const char sym_b_select[] __asm__("b_select");
 extern const char sym_b_sem_destroy[] __asm__("b_sem_destroy");
 extern const char sym_b_sem_getvalue[] __asm__("b_sem_getvalue");
 extern const char sym_b_sem_init[] __asm__("b_sem_init");
+extern const char sym_b_sem_open[] __asm__("b_sem_open");
 extern const char sym_b_sem_post[] __asm__("b_sem_post");
+extern const char sym_b_sem_timedwait[] __asm__("b_sem_timedwait");
 extern const char sym_b_sem_wait[] __asm__("b_sem_wait");
 extern const char sym_b_send[] __asm__("b_send");
+extern const char sym_b_sendfile[] __asm__("b_sendfile");
+extern const char sym_b_sendmsg[] __asm__("b_sendmsg");
 extern const char sym_b_sendto[] __asm__("b_sendto");
 extern const char sym_b_setenv[] __asm__("b_setenv");
 extern const char sym_b_setjmp[] __asm__("b_setjmp");
@@ -299,6 +329,7 @@ extern const char sym_b_unlink[] __asm__("b_unlink");
 extern const char sym_b_unsetenv[] __asm__("b_unsetenv");
 extern const char sym_b_usleep[] __asm__("b_usleep");
 extern const char sym_b_utime[] __asm__("b_utime");
+extern const char sym_b_vfprintf[] __asm__("b_vfprintf");
 extern const char sym_b_vprintf[] __asm__("b_vprintf");
 extern const char sym_b_vsnprintf[] __asm__("b_vsnprintf");
 extern const char sym_b_vsprintf[] __asm__("b_vsprintf");
@@ -312,6 +343,7 @@ extern const char sym_bsearch[] __asm__("bsearch");
 extern const char sym_calloc[] __asm__("calloc");
 extern const char sym_cos[] __asm__("cos");
 extern const char sym_cosf[] __asm__("cosf");
+extern const char sym_cosh[] __asm__("cosh");
 extern const char sym_div[] __asm__("div");
 extern const char sym_exp[] __asm__("exp");
 extern const char sym_exp2[] __asm__("exp2");
@@ -321,6 +353,9 @@ extern const char sym_fmod[] __asm__("fmod");
 extern const char sym_fmodf[] __asm__("fmodf");
 extern const char sym_free[] __asm__("free");
 extern const char sym_frexp[] __asm__("frexp");
+extern const char sym_isalnum[] __asm__("isalnum");
+extern const char sym_isalpha[] __asm__("isalpha");
+extern const char sym_isspace[] __asm__("isspace");
 extern const char sym_iswctype[] __asm__("iswctype");
 extern const char sym_ldexp[] __asm__("ldexp");
 extern const char sym_ldexpf[] __asm__("ldexpf");
@@ -341,6 +376,7 @@ extern const char sym_realloc[] __asm__("realloc");
 extern const char sym_remainder[] __asm__("remainder");
 extern const char sym_sin[] __asm__("sin");
 extern const char sym_sinf[] __asm__("sinf");
+extern const char sym_sinh[] __asm__("sinh");
 extern const char sym_srand48[] __asm__("srand48");
 extern const char sym_sscanf[] __asm__("sscanf");
 extern const char sym_strcasecmp[] __asm__("strcasecmp");
@@ -356,6 +392,7 @@ extern const char sym_strncasecmp[] __asm__("strncasecmp");
 extern const char sym_strncat[] __asm__("strncat");
 extern const char sym_strncmp[] __asm__("strncmp");
 extern const char sym_strncpy[] __asm__("strncpy");
+extern const char sym_strnlen[] __asm__("strnlen");
 extern const char sym_strpbrk[] __asm__("strpbrk");
 extern const char sym_strrchr[] __asm__("strrchr");
 extern const char sym_strsep[] __asm__("strsep");
@@ -369,6 +406,8 @@ extern const char sym_strtoull[] __asm__("strtoull");
 extern const char sym_strxfrm[] __asm__("strxfrm");
 extern const char sym_tan[] __asm__("tan");
 extern const char sym_tanf[] __asm__("tanf");
+extern const char sym_tanh[] __asm__("tanh");
+extern const char sym_tolower[] __asm__("tolower");
 extern const char sym_towlower[] __asm__("towlower");
 extern const char sym_towupper[] __asm__("towupper");
 extern const char sym_wcscoll[] __asm__("wcscoll");
@@ -432,6 +471,8 @@ DynLibFunction dcr_imports[] = {
     {"__gnu_Unwind_Find_exidx", (uintptr_t)sym_b___gnu_Unwind_Find_exidx},
     {"__google_potentially_blocking_region_begin", (uintptr_t)sym_b___google_potentially_blocking_region_begin},
     {"__google_potentially_blocking_region_end", (uintptr_t)sym_b___google_potentially_blocking_region_end},
+    {"__pthread_cleanup_pop", (uintptr_t)sym_b___pthread_cleanup_pop},
+    {"__pthread_cleanup_push", (uintptr_t)sym_b___pthread_cleanup_push},
     {"__sF", (uintptr_t)sym_b___sF},
     {"__stack_chk_fail", (uintptr_t)sym_b___stack_chk_fail},
     {"__stack_chk_guard", (uintptr_t)sym_b___stack_chk_guard},
@@ -444,6 +485,7 @@ DynLibFunction dcr_imports[] = {
     {"access", (uintptr_t)sym_b_access},
     {"acos", (uintptr_t)sym_acos},
     {"acosf", (uintptr_t)sym_acosf},
+    {"asctime", (uintptr_t)sym_b_asctime},
     {"asin", (uintptr_t)sym_asin},
     {"asinf", (uintptr_t)sym_asinf},
     {"atan", (uintptr_t)sym_atan},
@@ -459,6 +501,7 @@ DynLibFunction dcr_imports[] = {
     {"calloc", (uintptr_t)sym_calloc},
     {"ceil", (uintptr_t)sym_b_ceil},
     {"ceilf", (uintptr_t)sym_b_ceilf},
+    {"chdir", (uintptr_t)sym_b_chdir},
     {"chmod", (uintptr_t)sym_b_chmod},
     {"clearerr", (uintptr_t)sym_b_clearerr},
     {"clock", (uintptr_t)sym_b_clock},
@@ -469,6 +512,7 @@ DynLibFunction dcr_imports[] = {
     {"connect", (uintptr_t)sym_b_connect},
     {"cos", (uintptr_t)sym_cos},
     {"cosf", (uintptr_t)sym_cosf},
+    {"cosh", (uintptr_t)sym_cosh},
     {"difftime", (uintptr_t)sym_b_difftime},
     {"div", (uintptr_t)sym_div},
     {"dladdr", (uintptr_t)sym_b_dladdr},
@@ -476,6 +520,7 @@ DynLibFunction dcr_imports[] = {
     {"dlerror", (uintptr_t)sym_b_dlerror},
     {"dlopen", (uintptr_t)sym_b_dlopen},
     {"dlsym", (uintptr_t)sym_b_dlsym},
+    {"dup", (uintptr_t)sym_b_dup},
     {"dup2", (uintptr_t)sym_b_dup2},
     {"eglChooseConfig", (uintptr_t)sym_b_eglChooseConfig},
     {"eglCreateContext", (uintptr_t)sym_b_eglCreateContext},
@@ -496,6 +541,7 @@ DynLibFunction dcr_imports[] = {
     {"eglSwapBuffers", (uintptr_t)sym_b_eglSwapBuffers},
     {"eglSwapInterval", (uintptr_t)sym_b_eglSwapInterval},
     {"eglTerminate", (uintptr_t)sym_b_eglTerminate},
+    {"environ", (uintptr_t)sym_b_environ},
     {"execl", (uintptr_t)sym_b_execl},
     {"exit", (uintptr_t)sym_b_exit},
     {"exp", (uintptr_t)sym_exp},
@@ -506,6 +552,8 @@ DynLibFunction dcr_imports[] = {
     {"fclose", (uintptr_t)sym_b_fclose},
     {"fcntl", (uintptr_t)sym_b_fcntl},
     {"fdopen", (uintptr_t)sym_b_fdopen},
+    {"feof", (uintptr_t)sym_b_feof},
+    {"ferror", (uintptr_t)sym_b_ferror},
     {"fflush", (uintptr_t)sym_b_fflush},
     {"fgets", (uintptr_t)sym_b_fgets},
     {"flock", (uintptr_t)sym_b_flock},
@@ -527,6 +575,7 @@ DynLibFunction dcr_imports[] = {
     {"fscanf", (uintptr_t)sym_b_fscanf},
     {"fseek", (uintptr_t)sym_b_fseek},
     {"fstat", (uintptr_t)sym_b_fstat},
+    {"fsync", (uintptr_t)sym_b_fsync},
     {"ftell", (uintptr_t)sym_b_ftell},
     {"ftruncate", (uintptr_t)sym_b_ftruncate},
     {"fwrite", (uintptr_t)sym_b_fwrite},
@@ -535,10 +584,13 @@ DynLibFunction dcr_imports[] = {
     {"getc", (uintptr_t)sym_b_getc},
     {"getcwd", (uintptr_t)sym_b_getcwd},
     {"getenv", (uintptr_t)sym_b_getenv},
+    {"gethostbyaddr", (uintptr_t)sym_b_gethostbyaddr},
     {"gethostbyname", (uintptr_t)sym_b_gethostbyname},
     {"gethostname", (uintptr_t)sym_b_gethostname},
     {"getnameinfo", (uintptr_t)sym_b_getnameinfo},
+    {"getpeername", (uintptr_t)sym_b_getpeername},
     {"getpid", (uintptr_t)sym_b_getpid},
+    {"getpriority", (uintptr_t)sym_b_getpriority},
     {"getpwuid", (uintptr_t)sym_b_getpwuid},
     {"getsockname", (uintptr_t)sym_b_getsockname},
     {"getsockopt", (uintptr_t)sym_b_getsockopt},
@@ -551,10 +603,15 @@ DynLibFunction dcr_imports[] = {
     {"inet_aton", (uintptr_t)sym_b_inet_aton},
     {"inet_ntoa", (uintptr_t)sym_b_inet_ntoa},
     {"inet_ntop", (uintptr_t)sym_b_inet_ntop},
+    {"inet_pton", (uintptr_t)sym_b_inet_pton},
     {"inflate", (uintptr_t)sym_b_inflate},
     {"inflateEnd", (uintptr_t)sym_b_inflateEnd},
     {"inflateInit2_", (uintptr_t)sym_b_inflateInit2_},
     {"ioctl", (uintptr_t)sym_b_ioctl},
+    {"isalnum", (uintptr_t)sym_isalnum},
+    {"isalpha", (uintptr_t)sym_isalpha},
+    {"isatty", (uintptr_t)sym_b_isatty},
+    {"isspace", (uintptr_t)sym_isspace},
     {"iswctype", (uintptr_t)sym_iswctype},
     {"kill", (uintptr_t)sym_b_kill},
     {"ldexp", (uintptr_t)sym_ldexp},
@@ -586,18 +643,22 @@ DynLibFunction dcr_imports[] = {
     {"modf", (uintptr_t)sym_b_modf},
     {"modff", (uintptr_t)sym_b_modff},
     {"mprotect", (uintptr_t)sym_b_mprotect},
+    {"msync", (uintptr_t)sym_b_msync},
     {"munmap", (uintptr_t)sym_b_munmap},
     {"nanosleep", (uintptr_t)sym_b_nanosleep},
     {"open", (uintptr_t)sym_b_open},
     {"opendir", (uintptr_t)sym_b_opendir},
+    {"pclose", (uintptr_t)sym_b_pclose},
     {"perror", (uintptr_t)sym_b_perror},
     {"pipe", (uintptr_t)sym_b_pipe},
     {"poll", (uintptr_t)sym_b_poll},
+    {"popen", (uintptr_t)sym_b_popen},
     {"pow", (uintptr_t)sym_pow},
     {"powf", (uintptr_t)sym_powf},
     {"prctl", (uintptr_t)sym_b_prctl},
     {"printf", (uintptr_t)sym_b_printf},
     {"pthread_attr_destroy", (uintptr_t)sym_b_pthread_attr_destroy},
+    {"pthread_attr_getdetachstate", (uintptr_t)sym_b_pthread_attr_getdetachstate},
     {"pthread_attr_getstack", (uintptr_t)sym_b_pthread_attr_getstack},
     {"pthread_attr_init", (uintptr_t)sym_b_pthread_attr_init},
     {"pthread_attr_setdetachstate", (uintptr_t)sym_b_pthread_attr_setdetachstate},
@@ -621,6 +682,7 @@ DynLibFunction dcr_imports[] = {
     {"pthread_join", (uintptr_t)sym_b_pthread_join},
     {"pthread_key_create", (uintptr_t)sym_b_pthread_key_create},
     {"pthread_key_delete", (uintptr_t)sym_b_pthread_key_delete},
+    {"pthread_kill", (uintptr_t)sym_b_pthread_kill},
     {"pthread_mutex_destroy", (uintptr_t)sym_b_pthread_mutex_destroy},
     {"pthread_mutex_init", (uintptr_t)sym_b_pthread_mutex_init},
     {"pthread_mutex_lock", (uintptr_t)sym_b_pthread_mutex_lock},
@@ -630,10 +692,16 @@ DynLibFunction dcr_imports[] = {
     {"pthread_mutexattr_init", (uintptr_t)sym_b_pthread_mutexattr_init},
     {"pthread_mutexattr_settype", (uintptr_t)sym_b_pthread_mutexattr_settype},
     {"pthread_once", (uintptr_t)sym_b_pthread_once},
+    {"pthread_rwlock_destroy", (uintptr_t)sym_b_pthread_rwlock_destroy},
+    {"pthread_rwlock_init", (uintptr_t)sym_b_pthread_rwlock_init},
+    {"pthread_rwlock_rdlock", (uintptr_t)sym_b_pthread_rwlock_rdlock},
+    {"pthread_rwlock_unlock", (uintptr_t)sym_b_pthread_rwlock_unlock},
+    {"pthread_rwlock_wrlock", (uintptr_t)sym_b_pthread_rwlock_wrlock},
     {"pthread_self", (uintptr_t)sym_b_pthread_self},
     {"pthread_setname_np", (uintptr_t)sym_b_pthread_setname_np},
     {"pthread_setschedparam", (uintptr_t)sym_b_pthread_setschedparam},
     {"pthread_setspecific", (uintptr_t)sym_b_pthread_setspecific},
+    {"pthread_sigmask", (uintptr_t)sym_b_pthread_sigmask},
     {"ptrace", (uintptr_t)sym_b_ptrace},
     {"putc", (uintptr_t)sym_b_putc},
     {"putchar", (uintptr_t)sym_b_putchar},
@@ -648,6 +716,7 @@ DynLibFunction dcr_imports[] = {
     {"realpath", (uintptr_t)sym_b_realpath},
     {"recv", (uintptr_t)sym_b_recv},
     {"recvfrom", (uintptr_t)sym_b_recvfrom},
+    {"recvmsg", (uintptr_t)sym_b_recvmsg},
     {"remainder", (uintptr_t)sym_remainder},
     {"remove", (uintptr_t)sym_b_remove},
     {"rename", (uintptr_t)sym_b_rename},
@@ -661,9 +730,13 @@ DynLibFunction dcr_imports[] = {
     {"sem_destroy", (uintptr_t)sym_b_sem_destroy},
     {"sem_getvalue", (uintptr_t)sym_b_sem_getvalue},
     {"sem_init", (uintptr_t)sym_b_sem_init},
+    {"sem_open", (uintptr_t)sym_b_sem_open},
     {"sem_post", (uintptr_t)sym_b_sem_post},
+    {"sem_timedwait", (uintptr_t)sym_b_sem_timedwait},
     {"sem_wait", (uintptr_t)sym_b_sem_wait},
     {"send", (uintptr_t)sym_b_send},
+    {"sendfile", (uintptr_t)sym_b_sendfile},
+    {"sendmsg", (uintptr_t)sym_b_sendmsg},
     {"sendto", (uintptr_t)sym_b_sendto},
     {"setenv", (uintptr_t)sym_b_setenv},
     {"setjmp", (uintptr_t)sym_b_setjmp},
@@ -678,6 +751,7 @@ DynLibFunction dcr_imports[] = {
     {"sigsuspend", (uintptr_t)sym_b_sigsuspend},
     {"sin", (uintptr_t)sym_sin},
     {"sinf", (uintptr_t)sym_sinf},
+    {"sinh", (uintptr_t)sym_sinh},
     {"sleep", (uintptr_t)sym_b_sleep},
     {"snprintf", (uintptr_t)sym_b_snprintf},
     {"socket", (uintptr_t)sym_b_socket},
@@ -703,6 +777,7 @@ DynLibFunction dcr_imports[] = {
     {"strncat", (uintptr_t)sym_strncat},
     {"strncmp", (uintptr_t)sym_strncmp},
     {"strncpy", (uintptr_t)sym_strncpy},
+    {"strnlen", (uintptr_t)sym_strnlen},
     {"strpbrk", (uintptr_t)sym_strpbrk},
     {"strrchr", (uintptr_t)sym_strrchr},
     {"strsep", (uintptr_t)sym_strsep},
@@ -718,8 +793,10 @@ DynLibFunction dcr_imports[] = {
     {"sysconf", (uintptr_t)sym_b_sysconf},
     {"tan", (uintptr_t)sym_tan},
     {"tanf", (uintptr_t)sym_tanf},
+    {"tanh", (uintptr_t)sym_tanh},
     {"tgkill", (uintptr_t)sym_b_tgkill},
     {"time", (uintptr_t)sym_b_time},
+    {"tolower", (uintptr_t)sym_tolower},
     {"towlower", (uintptr_t)sym_towlower},
     {"towupper", (uintptr_t)sym_towupper},
     {"truncate", (uintptr_t)sym_b_truncate},
@@ -731,6 +808,7 @@ DynLibFunction dcr_imports[] = {
     {"unsetenv", (uintptr_t)sym_b_unsetenv},
     {"usleep", (uintptr_t)sym_b_usleep},
     {"utime", (uintptr_t)sym_b_utime},
+    {"vfprintf", (uintptr_t)sym_b_vfprintf},
     {"vprintf", (uintptr_t)sym_b_vprintf},
     {"vsnprintf", (uintptr_t)sym_b_vsnprintf},
     {"vsprintf", (uintptr_t)sym_b_vsprintf},

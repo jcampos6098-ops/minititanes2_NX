@@ -28,6 +28,7 @@
 #include <switch.h>
 
 #include "bionic_pthread.h"
+#include "config.h"
 #include "dcr_patches.h"
 #include "imports.h"
 #include "so_util.h"
@@ -35,6 +36,7 @@
 
 extern so_module il2cpp_mod;
 
+#if DCR_PATCH_IL2CPP_GC
 #define RVA_SUSPEND_HANDLER 0x1049d94u
 static const uint32_t k_guard_handler[4] = {0xe92d48f0u, 0xe28db010u, 0xe24dd008u, 0xe1a04000u};
 #define RVA_STOP_COUNT  0x13ff510u
@@ -173,18 +175,33 @@ int port_gc_signal(BThread *t, int sig) {
   return 0;
 }
 
-int b_tkill(int tid, int sig);
-int b_tgkill(int pid, int tid, int sig) {
-  (void)pid;
-  return b_tkill(tid, sig);
-}
-
 void dcr_il2cpp_report(void) {
   if (!g_n_suspend && !g_n_unknown)
     return;
   debugPrintf("[il2cpp] GC bridge: %lu suspends, %lu restarts, %lu retries, %lu full-stack scans, %lu non-GC threads\n",
               (unsigned long)g_n_suspend, (unsigned long)g_n_restart, (unsigned long)g_n_retry,
               (unsigned long)g_n_ctx_fail, (unsigned long)g_n_unknown);
+}
+#else
+uint32_t dcr_gc_suspends(void) { return 0; }
+
+int dcr_il2cpp_install(void) {
+  debugPrintf("[il2cpp] GC bridge disabled (TT1 libil2cpp RVAs)\n");
+  return 0;
+}
+
+int port_gc_signal(BThread *t, int sig) {
+  (void)t, (void)sig;
+  return 0;
+}
+
+void dcr_il2cpp_report(void) {}
+#endif
+
+int b_tkill(int tid, int sig);
+int b_tgkill(int pid, int tid, int sig) {
+  (void)pid;
+  return b_tkill(tid, sig);
 }
 
 /* ---------------------------------------------------------- VideoPlayer
@@ -195,6 +212,7 @@ void dcr_il2cpp_report(void) {
  * Play hands it to su_video.c, played like a full-screen movie by the frame
  * loop, and dcr_il2cpp_video_done() then raises loopPointReached, which is
  * what the game waits for. The addresses are as for the GC, above. */
+#if DCR_PATCH_IL2CPP_VIDEO
 #define RVA_VP_SET_URL 0xfe3650u
 #define RVA_VP_PLAY    0xfe3748u
 #define RVA_VP_LOOP_POINT 0xfe42bcu /* InvokeLoopPointReachedCallback_Internal */
@@ -247,6 +265,13 @@ void dcr_il2cpp_video_install(void) {
   const int b = dcr_hook(&il2cpp_mod, RVA_VP_PLAY, k_guard_play, (void *)vp_play, "VideoPlayer.Play");
   debugPrintf("[il2cpp] VideoPlayer %s\n", a && b ? "goes to the movie player" : "NOT replaced");
 }
+#else
+void dcr_il2cpp_video_done(void) {}
+
+void dcr_il2cpp_video_install(void) {
+  debugPrintf("[il2cpp] VideoPlayer hook disabled (TT1 libil2cpp RVAs)\n");
+}
+#endif
 
 /* dcr_prof.c's names for managed frames came from Mono's tables, and its
  * stop-the-world total from the Mono bridge. */
