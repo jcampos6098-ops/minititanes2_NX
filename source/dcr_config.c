@@ -46,6 +46,10 @@ static const CfgOpt k_opts[] = {
     {"debug", "log_sounds", "false",
      "Write every sound the game plays to debug.log (for a bug report about audio).",
      CFG_BOOL, NULL, &g_cfg.log_sounds},
+    {"debug", "log_unity", "false",
+     "Write Unity engine logs ([I/Unity], [W/Unity], [E/Unity]) to debug.log.\n"
+     "# Off by default to avoid microSD log spam; crash.log is always active.",
+     CFG_BOOL, NULL, &g_cfg.log_unity},
 };
 
 static const CfgMigrate k_migrate[] = {
@@ -59,10 +63,10 @@ static void apply(void) {
   g_cfg.res_h = rt->res_w;
   dcr_window_set_size(g_cfg.res_w, g_cfg.res_h);
   int docked = appletGetOperationMode() == AppletOperationMode_Console;
-  debugPrintf("[config] %dx%d (%s, %s), CPU boost %s, 48 kHz %s, profiler %s, sound log %s\n", g_cfg.res_w,
+  debugPrintf("[config] %dx%d (%s, %s), CPU boost %s, 48 kHz %s, profiler %s, sound log %s, unity log %s\n", g_cfg.res_w,
               g_cfg.res_h, rt_config_get("display", "resolution"), docked ? "docked" : "handheld",
               g_cfg.boost ? "on" : "off", g_cfg.mix_48k ? "on" : "off", g_cfg.profile ? "on" : "off",
-              g_cfg.log_sounds ? "on" : "off");
+              g_cfg.log_sounds ? "on" : "off", g_cfg.log_unity ? "on" : "off");
 }
 
 static const CfgTable k_table = {

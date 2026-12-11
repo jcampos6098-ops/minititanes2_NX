@@ -21,6 +21,7 @@
 #include "imports.h"
 #include "rt_boot.h"
 #include "so_util.h"
+#include "tt2_mem.h"
 #include "util.h"
 
 int dcr_time_install(void);
@@ -50,6 +51,9 @@ void port_report_boot(void) {
                 (unsigned long)__dcr_reloc_diag[10], (unsigned long)__dcr_reloc_diag[11],
                 (unsigned long)__dcr_reloc_diag[12], (unsigned long)__dcr_reloc_diag[13],
                 (unsigned long)__dcr_reloc_diag[14]);
+  if (tt2_large_pool_size() > 0)
+    debugPrintf("[heap] large-mmap pool %u MB @ %p (for >= 1 MB mappings)\n",
+                (unsigned)(tt2_large_pool_size() >> 20), (void *)tt2_large_pool_base());
 }
 
 const char *port_apk_help(void) {

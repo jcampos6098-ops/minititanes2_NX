@@ -67,6 +67,7 @@ void dcr_boost_launch_tick(void);
 void dcr_boost_cpu_report(void);
 void dcr_prof_start(void);
 void dcr_apkcache_report(void);
+void dcr_io_report_readahead(void);
 void dcr_prof_frame_begin(void);
 void dcr_prof_frame_end(uint64_t frame);
 void dcr_time_tick(void);
@@ -354,6 +355,8 @@ int dcr_boot_run(void) {
         if (frames == 600 || frames % 3600 == 0) /* the first call only takes a snapshot */
           dcr_boost_cpu_report();
         dcr_apkcache_report();
+        if (frames == 600)
+          dcr_io_report_readahead();
       }
     }
     /* From here the log goes to a RAM ring, written out every 300 frames (and

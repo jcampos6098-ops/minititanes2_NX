@@ -15,6 +15,9 @@
 TARGET               := minititanes2_nx
 PORT_NPDM_PROGRAM_ID := 0x0100A7E35B2C5E22
 PORT_NPDM_VERSION    := 0.1.0
+# AddressSpace32BitWithoutAlias (folds the 1 GiB alias region into the heap
+# region -> 2 GiB heap region, matching runtime's a8r port).
+PORT_NPDM_ADDRSPACE  := 2
 # The game's movies (Handheld.PlayFullScreenMovie: the logos): FFmpeg's MP4
 # demuxer and H.264 / AAC decoders, built by ffmpeg32's build.sh (LGPL) and
 # copied into portlibs32/. Without them su_video.c skips the movies.

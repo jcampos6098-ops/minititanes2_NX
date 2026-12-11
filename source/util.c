@@ -159,7 +159,7 @@ void debugPrintf(const char *fmt, ...) {
     ring_put(buf, (size_t)n);
   } else if (g_log_fp) {
     fwrite(buf, 1, (size_t)n, g_log_fp);
-    sync_file();
+    fflush(g_log_fp);
   }
   if (g_console && g_console_text) {
     fwrite(buf, 1, (size_t)n, stdout);

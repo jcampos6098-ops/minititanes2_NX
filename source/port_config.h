@@ -55,4 +55,12 @@
 #define RT_MANIFEST_LOG_PREFIX "unity"
 #define RT_EMU_FIXUPS          0 /* its self-fix runs after the module fix (dcr_main.c) */
 
+/* ------------------------------------------------------------------ memory */
+#define RT_GFX_RESERVE_MB       32u           /* headroom outside svcSetHeapSize for kernel/nvmap */
+#define RT_APKCACHE_MAX_BLOCKS  1024          /* 128 MB shared RAM block cache (APK + OBBs) */
+#define RT_APKCACHE_KEEP_FREE   (384u << 20)  /* stop growing cache if < 384 MB free in dlmalloc */
+
+/* ------------------------------------------------------------------ I/O */
+#define RT_IO_READAHEAD         1             /* 16 KB..256 KB read-ahead for non-cached RO files */
+
 #endif

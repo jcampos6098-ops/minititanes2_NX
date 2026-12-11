@@ -17,6 +17,7 @@ typedef struct {
   int boot_log;     /* [debug] boot_log_on_screen */
   int free_store;   /* [game] free_purchases */
   int log_sounds;   /* [debug] log_sounds */
+  int log_unity;    /* [debug] log_unity */
   int sound_priority; /* [audio] important_sounds_first */
   int quiet_center;   /* [audio] one_theme_switch_sound */
   int mix_48k;        /* [audio] mix_at_48khz */
