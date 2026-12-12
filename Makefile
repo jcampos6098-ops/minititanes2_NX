@@ -14,7 +14,7 @@
 #---------------------------------------------------------------------------------
 TARGET               := minititanes2_nx
 PORT_NPDM_PROGRAM_ID := 0x0100A7E35B2C5E22
-PORT_NPDM_VERSION    := 1.0.0
+PORT_NPDM_VERSION    := 1.1.0
 # AddressSpace32BitWithoutAlias (folds the 1 GiB alias region into the heap
 # region -> 2 GiB heap region, matching runtime's a8r port).
 PORT_NPDM_ADDRSPACE  := 2
@@ -22,6 +22,7 @@ PORT_NPDM_ADDRSPACE  := 2
 # demuxer and H.264 / AAC decoders, built by ffmpeg32's build.sh (LGPL) and
 # copied into portlibs32/. Without them su_video.c skips the movies.
 DCR_VIDEO := $(if $(wildcard portlibs32/lib/libavcodec.a),1,0)
+PORT_STAMP := -v$(DCR_VIDEO)
 ifeq ($(DCR_VIDEO),1)
 PORT_LIBS := -L$(CURDIR)/portlibs32/lib -lavformat -lavcodec -lavutil
 endif

@@ -22,7 +22,7 @@
 #define DCR_TIME_ICALL_HOOKS    1   /* hook the 11 Time icalls                   */
 #define DCR_PATCH_FMOD          0   /* disabled: TT1 Unity 2017.4.17f1 RVAs in dcr_fmod.c */
 #define DCR_PATCH_IL2CPP_GC     1   /* TT2 libil2cpp.so Boehm GC bridge          */
-#define DCR_PATCH_IL2CPP_VIDEO  0   /* disabled: TT1 1.2.7 libil2cpp.so RVAs in il2cpp_rt.c */
+#define DCR_PATCH_IL2CPP_VIDEO  1   /* TT2 libil2cpp.so VideoPlayer RVAs in il2cpp_rt.c */
 
 
 #endif /* DCR_CONFIG_H */

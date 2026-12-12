@@ -57,6 +57,7 @@ static AoBuf g_bufs[NBUF] __attribute__((aligned(16)));
 static int16_t *g_pcm[NBUF];
 static int g_queued[NBUF];
 static int g_ao_ready;
+static Mutex g_ao_lock;
 static u32 g_out_rate = 48000;
 
 static Result ao_append(AoBuf *b) {
@@ -101,6 +102,7 @@ static int free_buffer(void) {
 int dcr_audio_open(void) {
   if (g_ao_ready)
     return 0;
+  mutexInit(&g_ao_lock);
   Result rc = audoutInitialize();
   if (R_FAILED(rc)) {
     debugPrintf("[audio] audoutInitialize failed 0x%x\n", rc);
@@ -132,6 +134,7 @@ static unsigned long g_underruns, g_append_fails, g_dropped, g_submits;
 
 /* Queue one full buffer of 48 kHz stereo s16; blocks while all are in use. */
 static void submit(const int16_t *frames) {
+  mutexLock(&g_ao_lock);
   int i;
   reap();
   int queued = 0;
@@ -150,6 +153,7 @@ static void submit(const int16_t *frames) {
     if (R_SUCCEEDED(rc)) {
       g_queued[i] = 1;
       g_submits++;
+      mutexUnlock(&g_ao_lock);
       return;
     }
     if (g_append_fails++ < 3)
@@ -158,6 +162,7 @@ static void submit(const int16_t *frames) {
     reap();
   }
   g_dropped++;
+  mutexUnlock(&g_ao_lock);
 }
 
 /* Self-check of the descriptor layout, before the game runs: two buffers of

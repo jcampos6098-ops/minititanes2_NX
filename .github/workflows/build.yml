@@ -44,9 +44,46 @@ jobs:
           rm -rf "$TMP"
           test -f portlibs32/lib/libEGL.a
 
+      - name: Clone and build ffmpeg32 into portlibs32
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/aks796/ffmpeg32.git ../ffmpeg32
+          FFMPEG32_SRC="$(cd ../ffmpeg32 && pwd)"
+          chmod -R a+rwX "$FFMPEG32_SRC"
+          export FFMPEG_COMPONENTS="--enable-demuxer=mov --enable-decoder=h264 --enable-parser=h264 --enable-decoder=aac --enable-parser=aac"
+          if [ -f "$FFMPEG32_SRC/build_ffmpeg32.sh" ]; then
+            chmod +x "$FFMPEG32_SRC/build_ffmpeg32.sh"
+            docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --platform linux/amd64 \
+              -e FFMPEG_COMPONENTS="$FFMPEG_COMPONENTS" \
+              -v "$FFMPEG32_SRC:/work" -w /work \
+              ghcr.io/vita2hos/devcontainer/vita2hos:latest \
+              bash -lc ./build_ffmpeg32.sh
+          elif grep -q "docker run" "$FFMPEG32_SRC/build.sh"; then
+            sed -i 's/ -it / /g' "$FFMPEG32_SRC/build.sh"
+            if ! grep -q -- "--user" "$FFMPEG32_SRC/build.sh"; then
+              sed -i 's/docker run /docker run --user "$(id -u):$(id -g)" -e HOME=\/tmp /g' "$FFMPEG32_SRC/build.sh"
+            fi
+            chmod +x "$FFMPEG32_SRC/build.sh"
+            (cd "$FFMPEG32_SRC" && ./build.sh)
+          else
+            chmod +x "$FFMPEG32_SRC/build.sh"
+            docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --platform linux/amd64 \
+              -e FFMPEG_COMPONENTS="$FFMPEG_COMPONENTS" \
+              -v "$FFMPEG32_SRC:/work" -w /work \
+              ghcr.io/vita2hos/devcontainer/vita2hos:latest \
+              bash -lc ./build.sh
+          fi
+          mkdir -p portlibs32
+          cp -R "$FFMPEG32_SRC/prefix/lib" "$FFMPEG32_SRC/prefix/include" portlibs32/
+          test -f portlibs32/lib/libavcodec.a
+          test -f portlibs32/lib/libavformat.a
+          test -f portlibs32/lib/libavutil.a
+          test -f portlibs32/include/libavcodec/avcodec.h
+
       - name: Build 32-bit payload (NSP)
         run: |
           set -euo pipefail
+          test -f portlibs32/lib/libavcodec.a
           LIBNX32="$(cd ../libnx32/prefix && pwd)"
           NXD=/opt/devkitpro/libnx32
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --platform linux/amd64 \
@@ -56,7 +93,7 @@ jobs:
             -v "$LIBNX32/lib/libnx.a:$NXD/lib/libnx.a:ro" \
             -v "$LIBNX32/lib/libnxd.a:$NXD/lib/libnxd.a:ro" \
             ghcr.io/vita2hos/devcontainer/vita2hos:latest \
-            bash -lc 'exec make -j"$(nproc)"'
+            bash -lc 'exec make -j"$(nproc)" DCR_VIDEO=1'
           test -f minititanes2_nx.nsp
           test -f minititanes2_nx.build
 

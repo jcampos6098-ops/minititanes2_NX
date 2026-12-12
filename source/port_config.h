@@ -25,7 +25,7 @@
   {.what = "Mini Titanes 2", .name = "game.apk",                                              \
    .package = "com.turner.ttgfigures2", .flags = RT_APK_HIGHEST_VERSION}
 #define PORT_LAUNCHER_START_NOTE "(el primer inicio extrae las librerias de Mini Titanes 2 desde el APK)"
-#define PORT_LAUNCHER_BYLINE     "v1.0.0 por jcampos6098-ops (basado en teenytitans_nx y android32)"
+#define PORT_LAUNCHER_BYLINE     "1.1.0v por jcampos6098-ops (basado en teenytitans_nx y android32)"
 
 /* ------------------------------------------------------------------ libc */
 #define RT_PROC_COMM        "turner.ttgfig2"

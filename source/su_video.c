@@ -29,7 +29,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <switch.h>
+#include <sys/types.h>
 
 #include "dcr_config.h"
 #include "dcr_path.h"
@@ -52,9 +54,10 @@ void su_video_request(const char *file, int bg, int mode, int url, int64_t offse
   g_req_mode = mode;
   g_req_off = offset;
   g_req_len = length;
-  g_req_pending = !url;
+  int skip_url = url && file && strncasecmp(file, "file:", 5) != 0 && strncasecmp(file, "jar:", 4) != 0;
+  g_req_pending = !skip_url;
   debugPrintf("[video] the game asks for %s (offset %lld, %lld bytes, control mode %d%s)\n", g_req_path,
-              (long long)offset, (long long)length, mode, url ? ", a URL: not played" : "");
+              (long long)offset, (long long)length, mode, skip_url ? ", remote URL: not played" : "");
 }
 
 int su_video_pending(void) { return g_req_pending; }
@@ -69,7 +72,6 @@ void su_video_mix(int16_t *out, int frames, int out_rate) { (void)out, (void)fra
 #else
 
 #include <dirent.h>
-#include <strings.h>
 
 #ifndef MINIZ_NO_ZLIB_COMPATIBLE_NAMES
 #define MINIZ_NO_ZLIB_COMPATIBLE_NAMES
@@ -152,19 +154,26 @@ static int64_t io_seek(void *opaque, int64_t off, int whence) {
 /* The movie's bytes: [offset, offset + length) of the file the engine named
  * (the OBB), or the whole file when no length is given. */
 static uint8_t *read_movie(const char *guest, int64_t off, int64_t len, size_t *out_len) {
-  char real[DCR_PATH_MAX];
+  char real[DCR_PATH_MAX], obb_fallback[640];
   const char *host = dcr_translate_path(guest, real, sizeof real);
   FILE *f = fopen(host, "rb");
+  if (!f && strstr(guest, ".obb") && tt2_find_main_obb(obb_fallback, sizeof obb_fallback)) {
+    host = obb_fallback;
+    f = fopen(host, "rb");
+  }
   if (!f) {
     debugPrintf("[video] %s: cannot open %s\n", guest, host);
     return NULL;
   }
   if (len <= 0) {
-    fseek(f, 0, SEEK_END);
-    len = ftell(f) - off;
+    if (fseeko(f, 0, SEEK_END) == 0) {
+      off_t end = ftello(f);
+      if (end > off)
+        len = (int64_t)end - off;
+    }
   }
   uint8_t *p = len > 0 && len < (256 << 20) ? malloc((size_t)len) : NULL;
-  if (p && (fseek(f, (long)off, SEEK_SET) != 0 || fread(p, 1, (size_t)len, f) != (size_t)len)) {
+  if (p && (fseeko(f, (off_t)off, SEEK_SET) != 0 || fread(p, 1, (size_t)len, f) != (size_t)len)) {
     free(p);
     p = NULL;
   }
@@ -392,28 +401,40 @@ static AVCodecContext *open_decoder(AVStream *st) {
   return ctx;
 }
 
-/* The game also names a movie by a path of its own, "Videos/Videos/x.mp4",
- * with no offset: on the phone that is an asset of the expansion file, stored.
- * It becomes the OBB's path, with the entry's offset and length. */
+/* The game also names a movie by a path of its own, "Videos/x.mp4" or URL
+ * ("file://.../Videos/x.mp4", "jar:file://.../assets/Videos/x.mp4"), with no
+ * offset: resolve it inside the auto-detected OBB's stored entries. */
 static void resolve_relative(void) {
-  if (g_req_path[0] == '/' || g_req_off || g_req_len)
+  if (g_req_off || g_req_len)
     return;
-  const char *base = strrchr(g_req_path, '/');
-  base = base ? base + 1 : g_req_path;
-  char obb[640] = "", entry[300];
+  if (g_req_path[0] == '/' && !strstr(g_req_path, "!/"))
+    return;
+  if (strncmp(g_req_path, "sdmc:", 5) == 0 && !strstr(g_req_path, "!/"))
+    return;
+  const char *s1 = strrchr(g_req_path, '/');
+  const char *s2 = strrchr(g_req_path, '\\');
+  const char *slash = s1 && s2 ? (s1 > s2 ? s1 : s2) : (s1 ? s1 : s2);
+  const char *base = slash ? slash + 1 : g_req_path;
+  if (!base[0])
+    return;
+  char obb[640] = "", entry[600];
   if (!tt2_find_main_obb(obb, sizeof obb))
     return;
   mz_zip_archive zip;
   memset(&zip, 0, sizeof zip);
   if (!mz_zip_reader_init_file(&zip, obb, 0))
     return;
-  snprintf(entry, sizeof entry, "assets/Videos/%s", base);
-  const int idx = mz_zip_reader_locate_file(&zip, entry, NULL, 0);
+  static const char *const k_fmt[] = {"assets/Videos/%s", "assets/%s", "%s"};
+  int idx = -1;
+  for (int i = 0; i < 3 && idx < 0; i++) {
+    snprintf(entry, sizeof entry, k_fmt[i], base);
+    idx = mz_zip_reader_locate_file(&zip, entry, NULL, 0);
+  }
   mz_zip_archive_file_stat st;
   if (idx >= 0 && mz_zip_reader_file_stat(&zip, (mz_uint)idx, &st) && st.m_method == 0) {
     FILE *f = fopen(obb, "rb");
     uint8_t head[30];
-    if (f && fseek(f, (long)st.m_local_header_ofs, SEEK_SET) == 0 && fread(head, 1, 30, f) == 30) {
+    if (f && fseeko(f, (off_t)st.m_local_header_ofs, SEEK_SET) == 0 && fread(head, 1, 30, f) == 30) {
       g_req_off = (int64_t)st.m_local_header_ofs + 30 + (head[26] | head[27] << 8) + (head[28] | head[29] << 8);
       g_req_len = (int64_t)st.m_uncomp_size;
       snprintf(g_req_path, sizeof g_req_path, "%s", obb);

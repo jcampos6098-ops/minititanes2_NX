@@ -5,7 +5,7 @@
 #---------------------------------------------------------------------------------
 APP_TITLE    := Mini Titanes 2
 APP_AUTHOR   := jcampos6098-ops
-APP_VERSION  := 1.0.0
+APP_VERSION  := 1.1.0v
 ICON         := icon.jpg
 TARGET       := minititanes2_nx
 PORT_PAYLOAD := minititanes2_nx

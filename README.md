@@ -10,7 +10,7 @@ Cargador nativo en AArch32 para ejecutar la versión de Android de **Mini Titane
 (Grumpyface Studios / Cartoon Network) directamente en Nintendo Switch.
 
 [![Nintendo Switch](https://img.shields.io/badge/Nintendo_Switch-Homebrew-E60012?style=for-the-badge&logo=nintendoswitch&logoColor=white)](#)
-[![Versión](https://img.shields.io/badge/Versión-1.0.0-4C8BF5?style=for-the-badge)](#)
+[![Versión](https://img.shields.io/badge/Versión-1.1.0v-4C8BF5?style=for-the-badge)](#)
 [![Arquitectura](https://img.shields.io/badge/AArch32-32--bit_Nativo-6A1B9A?style=for-the-badge)](#)
 [![Unity](https://img.shields.io/badge/Unity-2018.4_IL2CPP-222222?style=for-the-badge&logo=unity&logoColor=white)](#)
 [![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-green.svg?style=for-the-badge)](LICENSE)
@@ -31,10 +31,11 @@ El cargador toma las librerías originales desde tu propio APK (`libmain.so`, `l
 
 ---
 
-## Características (v1.0.0)
+## Características (1.1.0v)
 
 - **Ejecución nativa ARM 32-bit:** Sin emulación de CPU; corre directamente sobre Cortex-A57 en modo AArch32 a 50–60 FPS.
 - **Gráficos acelerados por hardware:** OpenGL ES 3.2 mediante `mesa32` (Nouveau) en modo TATE (vertical).
+- **Videos y cinemáticas con audio (H.264/AAC):** Reproducción completa de logotipos e intros con voces y sonido mediante `ffmpeg32` (`Handheld.PlayFullScreenMovie` y `VideoPlayer`) mezclados por `audout` sin conflictos con FMOD.
 - **Autodetección sin renombrar archivos:** Detecta automáticamente cualquier `.apk` de `com.turner.ttgfigures2` en `sdmc:/switch/minititanes2_nx/` y cualquier archivo `.obb` dentro de `sdmc:/switch/minititanes2_nx/obb/`, sin importar su nombre.
 - **Gestión de memoria optimizada (~2 GiB):** Espacio de direcciones `AddressSpace32BitWithoutAlias`, pool separado para mapeos grandes y recuperación automática ante presión de GPU.
 - **Caché en RAM para `.apk` y `.obb`:** Cachea bloques de 64 KB (hasta 256 MB) para `open`/`read` y `fopen`/`fread`, manteniendo fijo en RAM el índice ZIP del `.obb` para evitar miles de lecturas en microSD.
@@ -129,7 +130,7 @@ git clone --recursive https://github.com/jcampos6098-ops/minititanes2_NX.git
 cd minititanes2_NX
 ```
 
-El workflow utiliza `ghcr.io/vita2hos/devcontainer/vita2hos:latest` (`libnx32` + `mesa32` + payload `minititanes2_nx.nsp`) y `devkitpro/devkita64:latest` (lanzador `launcher/minititanes2_nx.nro`).
+El workflow utiliza `ghcr.io/vita2hos/devcontainer/vita2hos:latest` (`libnx32` + `mesa32` + `ffmpeg32` + payload `minititanes2_nx.nsp`) y `devkitpro/devkita64:latest` (lanzador `launcher/minititanes2_nx.nro`).
 
 ---
 

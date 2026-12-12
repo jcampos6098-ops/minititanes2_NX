@@ -228,11 +228,11 @@ int b_tgkill(int pid, int tid, int sig) {
  * loop, and dcr_il2cpp_video_done() then raises loopPointReached, which is
  * what the game waits for. The addresses are as for the GC, above. */
 #if DCR_PATCH_IL2CPP_VIDEO
-#define RVA_VP_SET_URL 0xfe3650u
-#define RVA_VP_PLAY    0xfe3748u
-#define RVA_VP_LOOP_POINT 0xfe42bcu /* InvokeLoopPointReachedCallback_Internal */
-static const uint32_t k_guard_set_url[4] = {0xe92d4c70u, 0xe28db010u, 0xe1a05000u, 0xe59f0058u};
-static const uint32_t k_guard_play[4] = {0xe1a01000u, 0xeaffffffu, 0xe92d4830u, 0xe28db008u};
+#define RVA_VP_SET_URL    0x0208932cu /* UnityEngine.Video.VideoPlayer::set_url */
+#define RVA_VP_PLAY       0x020893d4u /* UnityEngine.Video.VideoPlayer::Play */
+#define RVA_VP_LOOP_POINT 0x0208a854u /* VideoPlayer::InvokeLoopPointReachedCallback_Internal */
+static const uint32_t k_guard_set_url[4] = {0xe92d4c70u, 0xe28db010u, 0xe1a05000u, 0xe59f0054u};
+static const uint32_t k_guard_play[4]    = {0xe92d4830u, 0xe28db008u, 0xe1a04000u, 0xe59f004cu};
 
 typedef struct {
   void *klass, *monitor;
@@ -256,11 +256,12 @@ static void vp_set_url(void *self, const Il2CppStr *url, void *method) {
 
 static void vp_play(void *self, void *method) {
   (void)method;
-  const char *base = strrchr(g_vp_url, '/');
-  if (!base)
+  const char *slash = strrchr(g_vp_url, '/');
+  const char *name = slash ? slash + 1 : g_vp_url;
+  if (!name[0])
     return;
   char path[300];
-  snprintf(path, sizeof path, "Videos%s", base);
+  snprintf(path, sizeof path, "Videos/%s", name);
   g_vp = self;
   su_video_request(path, 0, 2 /* skippable */, 0, 0, 0);
 }
@@ -270,9 +271,10 @@ void dcr_il2cpp_video_done(void) {
     return;
   void *vp = g_vp;
   g_vp = NULL;
-  void (*invoke)(void *, void *, void *) =
-      (void (*)(void *, void *, void *))((uintptr_t)il2cpp_mod.load_virtbase + RVA_VP_LOOP_POINT);
-  invoke(NULL, vp, NULL);
+  /* Unity 2018.4 static InvokeLoopPointReachedCallback_Internal(VideoPlayer source) passes source in r0. */
+  void (*invoke)(void *, void *) =
+      (void (*)(void *, void *))((uintptr_t)il2cpp_mod.load_virtbase + RVA_VP_LOOP_POINT);
+  invoke(vp, NULL);
 }
 
 void dcr_il2cpp_video_install(void) {
