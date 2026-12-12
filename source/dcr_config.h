@@ -19,6 +19,7 @@ typedef struct {
   int log_sounds;   /* [debug] log_sounds */
   int log_unity;    /* [debug] log_unity */
   int log_io;       /* [debug] log_io */
+  int log_gl;       /* [debug] log_gl */
   int sound_priority; /* [audio] important_sounds_first */
   int quiet_center;   /* [audio] one_theme_switch_sound */
   int mix_48k;        /* [audio] mix_at_48khz */

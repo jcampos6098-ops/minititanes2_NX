@@ -113,6 +113,7 @@ Tras el primer arranque se crea `sdmc:/switch/minititanes2_nx/config.ini`:
 | `[audio]` | `mix_at_48khz` | Mezcla de audio FMOD a 48 kHz (`true`) o 24 kHz (`false`) |
 | `[debug]` | `log_unity` | `false` por defecto; ponlo en `true` si necesitas guardar logs de Unity en `debug.log` |
 | `[debug]` | `log_io` | `false` por defecto; ponlo en `true` si necesitas trazar rutas `[io]` / `[path]` en `debug.log` |
+| `[debug]` | `log_gl` | `false` por defecto; ponlo en `true` si necesitas diagnosticar subidas de texturas y errores GL en `debug.log` |
 | `[debug]` | `gl_selftest`, `profile_long_frames`, `boot_log_on_screen`, `log_sounds` | Herramientas de diagnóstico (opcionales) |
 
 Si ocurre algún fallo, revisa `debug.log` y `crash.log` dentro de `sdmc:/switch/minititanes2_nx/`.
