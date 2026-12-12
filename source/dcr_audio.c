@@ -39,10 +39,8 @@
 #include <switch.h>
 
 #include "dcr_jni_unity.h"
+#include "su_video.h"
 #include "util.h"
-
-int su_video_audio_active(void);                     /* su_video.c */
-void su_video_mix(int16_t *out, int frames, int out_rate);
 
 typedef struct {
   u64 next, buffer, buffer_size, data_size, data_offset;
@@ -218,12 +216,14 @@ static void pump(void *arg) {
   u64 mix_ticks = 0, mix_max = 0; /* FMOD's own mixing time, per report */
 
   while (g_run) {
-    if (su_video_audio_active()) {
-      /* a full-screen movie plays: its own pump has the output (below) */
-      svcSleepThread(10000000ll);
-      continue;
-    }
     if (getinfo(g_jni_env, g_device, 3) != 1) {
+      if (su_video_audio_active()) {
+        memset(out + out_n * 2, 0, (size_t)(FRAMES_PER_BUF - out_n) * 4);
+        su_video_mix(out, FRAMES_PER_BUF, (int)g_out_rate);
+        submit(out);
+        out_n = 0;
+        continue;
+      }
       svcSleepThread(10000000ll);
       continue;
     }
@@ -284,6 +284,8 @@ static void pump(void *arg) {
       out[out_n * 2] = (int16_t)((double)a[0] + (double)(b2[0] - a[0]) * t);
       out[out_n * 2 + 1] = (int16_t)((double)a[1] + (double)(b2[1] - a[1]) * t);
       if (++out_n == FRAMES_PER_BUF) {
+        if (su_video_audio_active())
+          su_video_mix(out, FRAMES_PER_BUF, (int)g_out_rate);
         submit(out);
         out_n = 0;
       }
@@ -339,6 +341,11 @@ static void movie_pump(void *arg) {
   (void)arg;
   static int16_t mv[FRAMES_PER_BUF * 2];
   while (g_movie_run) {
+    if (g_run) {
+      /* FMOD pump owns audout and mixes su_video_mix() onto its output buffer. */
+      svcSleepThread(10000000ll);
+      continue;
+    }
     memset(mv, 0, sizeof mv);
     su_video_mix(mv, FRAMES_PER_BUF, (int)g_out_rate);
     submit(mv); /* blocks while three buffers are queued: the pace */

@@ -26,6 +26,7 @@
 
 #include "dcr_config.h"
 #include "gl_layer.h"
+#include "su_video.h"
 #include "util.h"
 
 /* Standard GL constants (defined explicitly so GLES headers never diverge). */
@@ -82,6 +83,7 @@ static void (*r_glGetIntegerv)(GLenum, GLint *);
 static GLenum (*r_glGetError)(void);
 static void *(*r_glMapBufferRange)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
 static GLboolean (*r_glUnmapBuffer)(GLenum);
+static void (*r_glClear)(GLbitfield);
 
 #define ENSURE_GL(fn)                                                \
   do {                                                               \
@@ -774,6 +776,11 @@ static const GLubyte *w_glGetStringi(GLenum name, GLuint index) {
   return r_glGetStringi ? r_glGetStringi(name, index) : NULL;
 }
 
+static void w_glClear(GLbitfield mask) {
+  r_glClear(mask);
+  su_vp_on_gl_clear((unsigned)mask);
+}
+
 static void w_glGetIntegerv(GLenum pname, GLint *params) {
   if (!params) {
     r_glGetIntegerv(pname, params);
@@ -812,6 +819,7 @@ uintptr_t port_gl_wrap(const char *name, uintptr_t real) {
   W(glGetString)
   W(glGetStringi)
   W(glGetIntegerv)
+  W(glClear)
 #undef W
   return 0;
 }

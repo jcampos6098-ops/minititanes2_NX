@@ -39,6 +39,7 @@
 #include "dcr_time.h"
 #include "gl_layer.h"
 #include "rt_applet.h"
+#include "su_video.h"
 #include "tt2_mem.h"
 #include "util.h"
 
@@ -69,6 +70,13 @@ void su_video_play(void *dpy, void *surf, void *ctx) {
 }
 int su_video_audio_active(void) { return 0; }
 void su_video_mix(int16_t *out, int frames, int out_rate) { (void)out, (void)frames, (void)out_rate; }
+int su_vp_start(const char *file) { (void)file; return 0; }
+void su_vp_stop(void) {}
+int su_vp_is_playing(void) { return 0; }
+int su_vp_tick(void) { return 0; }
+void su_vp_set_paused(int paused) { (void)paused; }
+void su_vp_on_gl_clear(unsigned mask) { (void)mask; }
+void su_vp_on_before_swap(void) {}
 #else
 
 #include <dirent.h>
@@ -404,17 +412,17 @@ static AVCodecContext *open_decoder(AVStream *st) {
 /* The game also names a movie by a path of its own, "Videos/x.mp4" or URL
  * ("file://.../Videos/x.mp4", "jar:file://.../assets/Videos/x.mp4"), with no
  * offset: resolve it inside the auto-detected OBB's stored entries. */
-static void resolve_relative(void) {
-  if (g_req_off || g_req_len)
+static void resolve_relative(char *path, size_t path_cap, int64_t *off, int64_t *len) {
+  if (*off || *len)
     return;
-  if (g_req_path[0] == '/' && !strstr(g_req_path, "!/"))
+  if (path[0] == '/' && !strstr(path, "!/"))
     return;
-  if (strncmp(g_req_path, "sdmc:", 5) == 0 && !strstr(g_req_path, "!/"))
+  if (strncmp(path, "sdmc:", 5) == 0 && !strstr(path, "!/"))
     return;
-  const char *s1 = strrchr(g_req_path, '/');
-  const char *s2 = strrchr(g_req_path, '\\');
+  const char *s1 = strrchr(path, '/');
+  const char *s2 = strrchr(path, '\\');
   const char *slash = s1 && s2 ? (s1 > s2 ? s1 : s2) : (s1 ? s1 : s2);
-  const char *base = slash ? slash + 1 : g_req_path;
+  const char *base = slash ? slash + 1 : path;
   if (!base[0])
     return;
   char obb[640] = "", entry[600];
@@ -435,9 +443,9 @@ static void resolve_relative(void) {
     FILE *f = fopen(obb, "rb");
     uint8_t head[30];
     if (f && fseeko(f, (off_t)st.m_local_header_ofs, SEEK_SET) == 0 && fread(head, 1, 30, f) == 30) {
-      g_req_off = (int64_t)st.m_local_header_ofs + 30 + (head[26] | head[27] << 8) + (head[28] | head[29] << 8);
-      g_req_len = (int64_t)st.m_uncomp_size;
-      snprintf(g_req_path, sizeof g_req_path, "%s", obb);
+      *off = (int64_t)st.m_local_header_ofs + 30 + (head[26] | head[27] << 8) + (head[28] | head[29] << 8);
+      *len = (int64_t)st.m_uncomp_size;
+      snprintf(path, path_cap, "%s", obb);
     }
     if (f)
       fclose(f);
@@ -445,7 +453,9 @@ static void resolve_relative(void) {
   mz_zip_reader_end(&zip);
 }
 
-static int open_movie(void) {
+static int open_movie(const char *guest_path, int64_t off, int64_t len) {
+  char path[512];
+  snprintf(path, sizeof path, "%s", guest_path ? guest_path : "");
   if (V.open)
     close_all();
   mutexInit(&V.lock);
@@ -454,8 +464,8 @@ static int open_movie(void) {
   V.apos = V.apts0 = 0;
   V.amixed = V.resyncs = 0;
   V.pcm_frames = 0;
-  resolve_relative();
-  V.file = read_movie(g_req_path, g_req_off, g_req_len, &V.file_len);
+  resolve_relative(path, sizeof path, &off, &len);
+  V.file = read_movie(path, off, len, &V.file_len);
   if (!V.file)
     return 0;
   V.file_pos = 0;
@@ -469,7 +479,7 @@ static int open_movie(void) {
   }
   V.fmt->pb = V.io;
   if (avformat_open_input(&V.fmt, NULL, NULL, NULL) < 0 || avformat_find_stream_info(V.fmt, NULL) < 0) {
-    debugPrintf("[video] %s: not a video FFmpeg reads here\n", g_req_path);
+    debugPrintf("[video] %s: not a video FFmpeg reads here\n", path);
     close_all();
     return 0;
   }
@@ -480,7 +490,7 @@ static int open_movie(void) {
   if (V.as >= 0)
     V.adec = open_decoder(V.fmt->streams[V.as]);
   if (!V.vdec || (V.vdec->width & 1) || (V.vdec->height & 1)) {
-    debugPrintf("[video] %s: no picture decoder for it\n", g_req_path);
+    debugPrintf("[video] %s: no picture decoder for it\n", path);
     close_all();
     return 0;
   }
@@ -500,7 +510,7 @@ static int open_movie(void) {
     V.pcm = malloc(V.pcm_cap * 4);
   }
   V.open = 1;
-  debugPrintf("[video] %s: %dx%d %s, %s, %.1f s\n", g_req_path, V.w, V.h, avcodec_get_name(V.vdec->codec_id),
+  debugPrintf("[video] %s: %dx%d %s, %s, %.1f s\n", path, V.w, V.h, avcodec_get_name(V.vdec->codec_id),
               V.adec ? avcodec_get_name(V.adec->codec_id) : "no sound",
               V.fmt->duration > 0 ? (double)V.fmt->duration / AV_TIME_BASE : 0.0);
   return 1;
@@ -587,7 +597,11 @@ static int gl_setup(void) {
 static void upload(int slot) {
   const uint8_t *p = V.yuv[slot];
   const int cw = V.w / 2, ch = V.h / 2;
+  glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+  glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+  glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+  glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
   const int fresh = G.tw != V.w || G.th != V.h;
   for (int i = 0; i < 3; i++) {
     const int w = i ? cw : V.w, h = i ? ch : V.h;
@@ -603,8 +617,9 @@ static void upload(int slot) {
   glActiveTexture(GL_TEXTURE0);
 }
 
-/* the picture due, fitted to the window over the background colour */
-static void draw(int vw, int vh) {
+/* the picture due, fitted to the window (with optional background clear and
+ * 90-degree rotation for Handheld.PlayFullScreenMovie) */
+static void draw_quad(int vw, int vh, int clear_bg, int rotate_wide) {
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   glDisable(GL_DEPTH_TEST);
   glDisable(GL_STENCIL_TEST);
@@ -612,18 +627,20 @@ static void draw(int vw, int vh) {
   glDisable(GL_CULL_FACE);
   glDisable(GL_BLEND);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-  glViewport(0, 0, vw, vh);
-  glClearColor((float)((g_req_bg >> 16) & 0xff) / 255.0f, (float)((g_req_bg >> 8) & 0xff) / 255.0f,
-               (float)(g_req_bg & 0xff) / 255.0f, 1.0f);
-  glClear(GL_COLOR_BUFFER_BIT);
+  if (clear_bg) {
+    glViewport(0, 0, vw, vh);
+    glClearColor((float)((g_req_bg >> 16) & 0xff) / 255.0f, (float)((g_req_bg >> 8) & 0xff) / 255.0f,
+                 (float)(g_req_bg & 0xff) / 255.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+  }
   if (V.shown < 0)
     return;
-  /* The window is upright and the display turns it onto the panel. A wide
-   * movie is drawn turned the other way: it fills the panel, right way up on
-   * a console held normally, as a phone turns for the game's intro. */
-  const int wide = V.w > V.h && vh > vw;
+  /* For blocking PlayFullScreenMovie, wide movies turn 90 degrees onto the
+   * landscape panel; for non-blocking VideoPlayer, keep upright 16:9 inside
+   * the vertical 720x1280 scene so subtitles and Skip button stay visible. */
+  const int wide = rotate_wide && V.w > V.h && vh > vw;
   const int sw = wide ? vh : vw, sh = wide ? vw : vh;
-  /* aspect kept: the movie's width or height fills the window */
+  /* aspect kept: the movie's width or height fills the target rect */
   int dw = sw, dh = (int)((int64_t)sw * V.h / V.w);
   if (dh > sh)
     dh = sh, dw = (int)((int64_t)sh * V.w / V.h);
@@ -638,23 +655,27 @@ static void draw(int vw, int vh) {
   glUniformMatrix2fv(G.u_turn, 1, GL_FALSE, turn);
   for (int i = 0; i < 3; i++) {
     glActiveTexture(GL_TEXTURE0 + i);
+    glBindSampler((GLuint)i, 0);
     glBindTexture(GL_TEXTURE_2D, G.tex[i]);
     glUniform1i(G.u_tex[i], i);
   }
   glActiveTexture(GL_TEXTURE0);
   glBindVertexArray(G.vao);
   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-  glViewport(0, 0, vw, vh);
+  if (clear_bg)
+    glViewport(0, 0, vw, vh);
 }
 
-/* The engine's GL state, as it left it when it paused: put back exactly after
- * the movie. Unity keeps its own copy of the state and does not ask GL again,
- * so anything left changed (program, textures, buffers, viewport, tests) made
- * its every later frame black (hardware 2026-10-30). */
+/* The engine's GL state, as it left it when it paused or cleared: put back
+ * exactly after the movie draw. Unity keeps its own copy of the state and
+ * does not ask GL again, so anything left changed (program, textures,
+ * samplers, buffers, unpack state, viewport, tests) would corrupt later
+ * draws or turn frames black. */
 static const GLenum k_caps[] = {GL_DEPTH_TEST, GL_STENCIL_TEST, GL_SCISSOR_TEST, GL_CULL_FACE, GL_BLEND, GL_DITHER};
 #define NCAPS (sizeof k_caps / sizeof k_caps[0])
 static struct {
-  GLint prog, active, tex[3], abuf, vao, draw_fbo, read_fbo, rbo, vp[4], unpack;
+  GLint prog, active, tex[3], sampler[3], abuf, vao, draw_fbo, read_fbo, rbo, pbo;
+  GLint vp[4], unpack, unpack_row_len, unpack_skip_rows, unpack_skip_px;
   GLfloat clear[4];
   GLboolean mask[4], caps[NCAPS];
 } S;
@@ -665,6 +686,7 @@ static void gl_save(void) {
   for (int i = 0; i < 3; i++) {
     glActiveTexture(GL_TEXTURE0 + i);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &S.tex[i]);
+    glGetIntegerv(GL_SAMPLER_BINDING, &S.sampler[i]);
   }
   glActiveTexture((GLenum)S.active);
   glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &S.abuf);
@@ -672,8 +694,12 @@ static void gl_save(void) {
   glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &S.draw_fbo);
   glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &S.read_fbo);
   glGetIntegerv(GL_RENDERBUFFER_BINDING, &S.rbo);
+  glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &S.pbo);
   glGetIntegerv(GL_VIEWPORT, S.vp);
   glGetIntegerv(GL_UNPACK_ALIGNMENT, &S.unpack);
+  glGetIntegerv(GL_UNPACK_ROW_LENGTH, &S.unpack_row_len);
+  glGetIntegerv(GL_UNPACK_SKIP_ROWS, &S.unpack_skip_rows);
+  glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &S.unpack_skip_px);
   glGetFloatv(GL_COLOR_CLEAR_VALUE, S.clear);
   glGetBooleanv(GL_COLOR_WRITEMASK, S.mask);
   for (unsigned i = 0; i < NCAPS; i++)
@@ -686,6 +712,10 @@ static void gl_restore(void) {
   glColorMask(S.mask[0], S.mask[1], S.mask[2], S.mask[3]);
   glClearColor(S.clear[0], S.clear[1], S.clear[2], S.clear[3]);
   glPixelStorei(GL_UNPACK_ALIGNMENT, S.unpack);
+  glPixelStorei(GL_UNPACK_ROW_LENGTH, S.unpack_row_len);
+  glPixelStorei(GL_UNPACK_SKIP_ROWS, S.unpack_skip_rows);
+  glPixelStorei(GL_UNPACK_SKIP_PIXELS, S.unpack_skip_px);
+  glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)S.pbo);
   glViewport(S.vp[0], S.vp[1], S.vp[2], S.vp[3]);
   glBindRenderbuffer(GL_RENDERBUFFER, (GLuint)S.rbo);
   /* two bindings: Unity may be between a blit's source and its target, and
@@ -697,11 +727,61 @@ static void gl_restore(void) {
   for (int i = 0; i < 3; i++) {
     glActiveTexture(GL_TEXTURE0 + i);
     glBindTexture(GL_TEXTURE_2D, (GLuint)S.tex[i]);
+    glBindSampler((GLuint)i, (GLuint)S.sampler[i]);
   }
   glActiveTexture((GLenum)S.active);
   glUseProgram((GLuint)S.prog);
   while (glGetError() != GL_NO_ERROR)
     ;
+}
+
+/* Advance the video clock and return the ready slot due now, or -1. */
+static int step_video_clock(unsigned *late_out, int *nothing_out, int *ended_out) {
+  mutexLock(&V.lock);
+  int due = -1;
+  if (!V.started) {
+    double first = 1e9;
+    for (int i = 0; i < NSLOT; i++)
+      if (V.ready[i] && V.pts[i] < first)
+        first = V.pts[i], due = i;
+    if (due >= 0) {
+      V.started = 1;
+      V.t0 = dcr_monotonic_ns() - (uint64_t)(first * 1e9);
+      V.audio_go = 1;
+    }
+  } else {
+    const double t = now_s();
+    for (int i = 0; i < NSLOT; i++)
+      if (V.ready[i] && V.pts[i] <= t && (due < 0 || V.pts[i] > V.pts[due]))
+        due = i;
+  }
+  int any_left = 0;
+  if (due >= 0) {
+    for (int i = 0; i < NSLOT; i++)
+      if (V.ready[i] && i != due && V.pts[i] < V.pts[due]) {
+        V.ready[i] = 0;
+        if (late_out)
+          (*late_out)++;
+      }
+    if (V.shown >= 0 && V.shown != due)
+      V.ready[V.shown] = 0;
+  }
+  for (int i = 0; i < NSLOT; i++)
+    any_left |= V.ready[i] && i != due && i != V.shown;
+  const int nothing = !V.started && due < 0 && V.eof;
+  double end_pts = V.shown_pts + 0.1;
+  if (V.arate > 0 && V.pcm_frames > 0) {
+    const double aend = V.apts0 + (double)V.pcm_frames / (double)V.arate;
+    if (aend > end_pts && aend < V.shown_pts + 2.0)
+      end_pts = aend;
+  }
+  const int ended = nothing || (V.eof && !any_left && V.started && now_s() > end_pts);
+  mutexUnlock(&V.lock);
+  if (nothing_out)
+    *nothing_out = nothing;
+  if (ended_out)
+    *ended_out = ended;
+  return due;
 }
 
 /* ------------------------------------------------------------ playing */
@@ -737,6 +817,8 @@ void su_video_play(void *dpy, void *surf, void *ctx) {
   if (!g_req_pending)
     return;
   g_req_pending = 0;
+  if (su_vp_is_playing())
+    su_vp_stop();
   if (!dpy || !surf || !ctx || !b_eglMakeCurrent(dpy, surf, surf, ctx)) {
     debugPrintf("[video] no GL context to draw with (display %p, surface %p, context %p): not played\n", dpy, surf,
                 ctx);
@@ -749,7 +831,7 @@ void su_video_play(void *dpy, void *surf, void *ctx) {
 }
 
 static void play(EGLDisplay dpy, EGLSurface surf) {
-  if (!open_movie())
+  if (!open_movie(g_req_path, g_req_off, g_req_len))
     return;
   if (!G.ok)
     G.ok = gl_setup();
@@ -800,37 +882,8 @@ static void play(EGLDisplay dpy, EGLSurface surf) {
       why = "skipped";
       break;
     }
-    /* the picture due: the newest ready whose time has come */
-    mutexLock(&V.lock);
-    int due = -1;
-    if (!V.started) {
-      double first = 1e9;
-      for (int i = 0; i < NSLOT; i++)
-        if (V.ready[i] && V.pts[i] < first)
-          first = V.pts[i], due = i;
-      if (due >= 0) {
-        V.started = 1;
-        V.t0 = dcr_monotonic_ns() - (uint64_t)(first * 1e9);
-        V.audio_go = 1;
-      }
-    } else {
-      const double t = now_s();
-      for (int i = 0; i < NSLOT; i++)
-        if (V.ready[i] && V.pts[i] <= t && (due < 0 || V.pts[i] > V.pts[due]))
-          due = i;
-    }
-    int any_left = 0;
-    if (due >= 0) {
-      for (int i = 0; i < NSLOT; i++)
-        if (V.ready[i] && i != due && V.pts[i] < V.pts[due])
-          V.ready[i] = 0, late++;
-      if (V.shown >= 0 && V.shown != due)
-        V.ready[V.shown] = 0;
-    }
-    for (int i = 0; i < NSLOT; i++)
-      any_left |= V.ready[i] && i != due && i != V.shown;
-    const int nothing = !V.started && due < 0 && V.eof;
-    mutexUnlock(&V.lock);
+    int nothing = 0, ended = 0;
+    const int due = step_video_clock(&late, &nothing, &ended);
     if (nothing) {
       why = "no pictures";
       break;
@@ -842,10 +895,10 @@ static void play(EGLDisplay dpy, EGLSurface surf) {
     }
     int vw, vh;
     dcr_window_size(&vw, &vh);
-    draw(vw, vh);
+    draw_quad(vw, vh, 1, 1);
     b_eglSwapBuffers(dpy, surf);
     frames++;
-    if (V.eof && !any_left && V.started && now_s() > V.shown_pts + 0.1)
+    if (ended)
       break;
   }
   debugPrintf("[video] %s: ended (%s), %u frames drawn, %u pictures dropped (late)\n", g_req_path, why, frames,
@@ -853,6 +906,214 @@ static void play(EGLDisplay dpy, EGLSurface surf) {
   dcr_audio_movie(0);
   close_all();
   dcr_boost_hold(0);
+}
+
+/* ------------------------------------------------------------ VideoPlayer
+ * Non-blocking playback for UnityEngine.Video.VideoPlayer: keeps Unity's
+ * main loop and UI running so Spanish subtitles and the Skip button render
+ * over an upright centered 16:9 frame inside the 720x1280 viewport.
+ * Lock ordering: g_vp_state_lock -> V.lock (decode_thread/mix never touch g_vp_state_lock). */
+static Mutex g_vp_state_lock;
+static volatile int g_vp_active;
+static volatile int g_vp_finished;
+static volatile int g_vp_failed;
+static volatile int g_vp_drawn_this_frame;
+static int g_vp_boost_held;
+static int g_vp_paused, g_vp_saved_audio;
+static uint64_t g_vp_held_ns;
+static char g_vp_name[256];
+static unsigned g_vp_frames, g_vp_late;
+
+int su_vp_start(const char *file) {
+  su_vp_stop();
+  char path[512];
+  snprintf(path, sizeof path, "%s", file ? file : "");
+  mutexLock(&g_vp_state_lock);
+  snprintf(g_vp_name, sizeof g_vp_name, "%s", path);
+  g_vp_finished = 0;
+  g_vp_failed = 0;
+  g_vp_drawn_this_frame = 0;
+  g_vp_paused = 0;
+  g_vp_saved_audio = 0;
+  g_vp_frames = 0;
+  g_vp_late = 0;
+  if (!open_movie(path, 0, 0)) {
+    g_vp_failed = 1;
+    mutexUnlock(&g_vp_state_lock);
+    return 0;
+  }
+  V.stop = 0;
+  if (R_FAILED(threadCreate(&V.thread, decode_thread, NULL, NULL, 0x40000, 0x2C, -2)) ||
+      R_FAILED(threadStart(&V.thread))) {
+    debugPrintf("[video] VideoPlayer: no thread for the decoder\n");
+    close_all();
+    g_vp_failed = 1;
+    mutexUnlock(&g_vp_state_lock);
+    return 0;
+  }
+  V.thread_on = 1;
+  V.playing = 1;
+  g_vp_active = 1;
+  dcr_boost_hold(1);
+  g_vp_boost_held = 1;
+  dcr_audio_movie(1);
+  debugPrintf("[video] VideoPlayer started (non-blocking): %s (%dx%d)\n", g_vp_name, V.w, V.h);
+  mutexUnlock(&g_vp_state_lock);
+  return 1;
+}
+
+void su_vp_stop(void) {
+  if (!g_vp_active && !V.open && !g_vp_boost_held) {
+    g_vp_finished = 0;
+    g_vp_failed = 0;
+    return;
+  }
+  g_vp_active = 0;
+  V.stop = 1;
+  mutexLock(&g_vp_state_lock);
+  if (V.open || V.thread_on) {
+    debugPrintf("[video] VideoPlayer stopped: %s (%u frames drawn, %u dropped)\n", g_vp_name, g_vp_frames, g_vp_late);
+    dcr_audio_movie(0);
+    close_all();
+  }
+  if (g_vp_boost_held) {
+    dcr_boost_hold(0);
+    g_vp_boost_held = 0;
+  }
+  g_vp_finished = 0;
+  g_vp_failed = 0;
+  g_vp_drawn_this_frame = 0;
+  g_vp_paused = 0;
+  g_vp_saved_audio = 0;
+  mutexUnlock(&g_vp_state_lock);
+}
+
+int su_vp_is_playing(void) { return g_vp_active && !g_vp_finished ? 1 : 0; }
+
+void su_vp_set_paused(int paused) {
+  mutexLock(&g_vp_state_lock);
+  if (!g_vp_active) {
+    mutexUnlock(&g_vp_state_lock);
+    return;
+  }
+  if (paused && !g_vp_paused) {
+    g_vp_paused = 1;
+    g_vp_held_ns = dcr_monotonic_ns();
+    mutexLock(&V.lock);
+    g_vp_saved_audio = V.audio_go;
+    V.audio_go = 0;
+    mutexUnlock(&V.lock);
+  } else if (!paused && g_vp_paused) {
+    g_vp_paused = 0;
+    mutexLock(&V.lock);
+    if (V.started)
+      V.t0 += dcr_monotonic_ns() - g_vp_held_ns;
+    V.amixed = 0;
+    V.audio_go = g_vp_saved_audio;
+    mutexUnlock(&V.lock);
+  }
+  mutexUnlock(&g_vp_state_lock);
+}
+
+static void vp_step_and_draw_locked(int advance) {
+  if (!g_vp_active || !V.open || g_vp_paused)
+    return;
+  int due = -1;
+  if (advance) {
+    int nothing = 0, ended = 0;
+    due = step_video_clock(&g_vp_late, &nothing, &ended);
+    if (ended)
+      g_vp_finished = 1;
+  }
+  gl_save();
+  if (!G.ok)
+    G.ok = gl_setup();
+  if (G.ok > 0) {
+    if (due >= 0 && due != V.shown) {
+      upload(due);
+      V.shown = due;
+      V.shown_pts = V.pts[due];
+    }
+    if (V.shown >= 0) {
+      int vw, vh;
+      dcr_window_size(&vw, &vh);
+      draw_quad(vw, vh, 0, 0);
+      if (advance)
+        g_vp_frames++;
+    }
+  }
+  gl_restore();
+  g_vp_drawn_this_frame = 1;
+}
+
+void su_vp_on_gl_clear(unsigned mask) {
+  if (!g_vp_active || g_vp_paused || !(mask & GL_COLOR_BUFFER_BIT))
+    return;
+  GLint draw_fbo = 0;
+  glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+  if (draw_fbo != 0)
+    return;
+  int vw = 0, vh = 0;
+  dcr_window_size(&vw, &vh);
+  GLint vp[4] = {0};
+  glGetIntegerv(GL_VIEWPORT, vp);
+  if (vw > 0 && vh > 0 && (vp[2] < vw * 3 / 4 || vp[3] < vh * 3 / 4))
+    return;
+  if (glIsEnabled(GL_SCISSOR_TEST)) {
+    GLint sc[4] = {0};
+    glGetIntegerv(GL_SCISSOR_BOX, sc);
+    if (vw > 0 && vh > 0 && (sc[2] < vw * 3 / 4 || sc[3] < vh * 3 / 4))
+      return;
+  }
+  mutexLock(&g_vp_state_lock);
+  vp_step_and_draw_locked(!g_vp_drawn_this_frame);
+  mutexUnlock(&g_vp_state_lock);
+}
+
+void su_vp_on_before_swap(void) {
+  if (!g_vp_active) {
+    g_vp_drawn_this_frame = 0;
+    return;
+  }
+  if (!g_vp_drawn_this_frame && !g_vp_paused) {
+    mutexLock(&g_vp_state_lock);
+    vp_step_and_draw_locked(1);
+    mutexUnlock(&g_vp_state_lock);
+  }
+  g_vp_drawn_this_frame = 0;
+}
+
+int su_vp_tick(void) {
+  if (g_vp_failed) {
+    g_vp_failed = 0;
+    return 1;
+  }
+  if (!g_vp_active)
+    return 0;
+  if (!g_vp_finished && !g_vp_paused) {
+    int ended = 0;
+    mutexLock(&V.lock);
+    if (V.eof) {
+      int any_left = 0;
+      for (int i = 0; i < NSLOT; i++)
+        any_left |= V.ready[i] && i != V.shown;
+      double end_pts = V.shown_pts + 0.1;
+      if (V.arate > 0 && V.pcm_frames > 0) {
+        const double aend = V.apts0 + (double)V.pcm_frames / (double)V.arate;
+        if (aend > end_pts && aend < V.shown_pts + 2.0)
+          end_pts = aend;
+      }
+      ended = !V.started || (!any_left && now_s() > end_pts);
+    }
+    mutexUnlock(&V.lock);
+    if (ended)
+      g_vp_finished = 1;
+  }
+  if (g_vp_finished) {
+    su_vp_stop();
+    return 1;
+  }
+  return 0;
 }
 
 #endif /* DCR_VIDEO */

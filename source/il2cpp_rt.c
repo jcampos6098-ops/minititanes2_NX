@@ -32,6 +32,7 @@
 #include "dcr_patches.h"
 #include "imports.h"
 #include "so_util.h"
+#include "su_video.h"
 #include "util.h"
 
 extern so_module il2cpp_mod;
@@ -220,27 +221,31 @@ int b_tgkill(int pid, int tid, int sig) {
 }
 
 /* ---------------------------------------------------------- VideoPlayer
- * The intro (InitController.PlayIntroVideo) is a UnityEngine.Video.VideoPlayer
- * on a URL. Its Android backend needs MediaExtractor and MediaCodec, which are
- * not here: the game would wait on a player that never starts. So the two
- * managed entry points the game uses are replaced: set_url notes the file,
- * Play hands it to su_video.c, played like a full-screen movie by the frame
- * loop, and dcr_il2cpp_video_done() then raises loopPointReached, which is
- * what the game waits for. The addresses are as for the GC, above. */
+ * The intro (NewGameIntroController / TitleScreenController / InitController)
+ * uses UnityEngine.Video.VideoPlayer on a URL. Its Android backend needs
+ * MediaExtractor and MediaCodec, which are not here: the game would wait on a
+ * player that never starts. So the managed entry points the game uses are
+ * replaced: set_url notes the file, Play starts non-blocking background
+ * decoding in su_video.c while Unity keeps rendering subtitles and the Skip
+ * button, Stop stops it without raising loopPointReached, get_isPlaying
+ * tracks playback state, and dcr_il2cpp_video_done() raises
+ * loopPointReached on natural completion. */
 #if DCR_PATCH_IL2CPP_VIDEO
 #define RVA_VP_SET_URL    0x0208932cu /* UnityEngine.Video.VideoPlayer::set_url */
 #define RVA_VP_PLAY       0x020893d4u /* UnityEngine.Video.VideoPlayer::Play */
+#define RVA_VP_STOP       0x02089464u /* UnityEngine.Video.VideoPlayer::Stop */
+#define RVA_VP_IS_PLAYING 0x020894f4u /* UnityEngine.Video.VideoPlayer::get_isPlaying */
 #define RVA_VP_LOOP_POINT 0x0208a854u /* VideoPlayer::InvokeLoopPointReachedCallback_Internal */
-static const uint32_t k_guard_set_url[4] = {0xe92d4c70u, 0xe28db010u, 0xe1a05000u, 0xe59f0054u};
-static const uint32_t k_guard_play[4]    = {0xe92d4830u, 0xe28db008u, 0xe1a04000u, 0xe59f004cu};
+static const uint32_t k_guard_set_url[4]    = {0xe92d4c70u, 0xe28db010u, 0xe1a05000u, 0xe59f0054u};
+static const uint32_t k_guard_play[4]       = {0xe92d4830u, 0xe28db008u, 0xe1a04000u, 0xe59f004cu};
+static const uint32_t k_guard_stop[4]       = {0xe92d4830u, 0xe28db008u, 0xe1a04000u, 0xe59f004cu};
+static const uint32_t k_guard_is_playing[4] = {0xe92d4830u, 0xe28db008u, 0xe1a04000u, 0xe59f004cu};
 
 typedef struct {
   void *klass, *monitor;
   int32_t length;
   uint16_t chars[];
 } Il2CppStr;
-
-void su_video_request(const char *file, int bg, int mode, int url, int64_t offset, int64_t length);
 
 static char g_vp_url[256];
 static void *g_vp;
@@ -263,7 +268,19 @@ static void vp_play(void *self, void *method) {
   char path[300];
   snprintf(path, sizeof path, "Videos/%s", name);
   g_vp = self;
-  su_video_request(path, 0, 2 /* skippable */, 0, 0, 0);
+  su_vp_start(path);
+}
+
+static void vp_stop(void *self, void *method) {
+  (void)method;
+  if (g_vp == self || !self)
+    g_vp = NULL;
+  su_vp_stop();
+}
+
+static uint8_t vp_is_playing(void *self, void *method) {
+  (void)self, (void)method;
+  return (uint8_t)(su_vp_is_playing() ? 1 : 0);
 }
 
 void dcr_il2cpp_video_done(void) {
@@ -280,7 +297,10 @@ void dcr_il2cpp_video_done(void) {
 void dcr_il2cpp_video_install(void) {
   const int a = dcr_hook(&il2cpp_mod, RVA_VP_SET_URL, k_guard_set_url, (void *)vp_set_url, "VideoPlayer.set_url");
   const int b = dcr_hook(&il2cpp_mod, RVA_VP_PLAY, k_guard_play, (void *)vp_play, "VideoPlayer.Play");
-  debugPrintf("[il2cpp] VideoPlayer %s\n", a && b ? "goes to the movie player" : "NOT replaced");
+  const int c = dcr_hook(&il2cpp_mod, RVA_VP_STOP, k_guard_stop, (void *)vp_stop, "VideoPlayer.Stop");
+  const int d = dcr_hook(&il2cpp_mod, RVA_VP_IS_PLAYING, k_guard_is_playing, (void *)vp_is_playing,
+                         "VideoPlayer.get_isPlaying");
+  debugPrintf("[il2cpp] VideoPlayer %s\n", (a && b && c && d) ? "non-blocking player armed" : "NOT fully replaced");
 }
 #else
 void dcr_il2cpp_video_done(void) {}

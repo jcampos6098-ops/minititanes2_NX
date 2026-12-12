@@ -48,6 +48,7 @@
 #include "gl_layer.h"
 #include "rt_applet.h"
 #include "so_util.h"
+#include "su_video.h"
 #include "tt2_mem.h"
 #include "util.h"
 #include "watchdog.h"
@@ -73,8 +74,6 @@ void dcr_prof_frame_begin(void);
 void dcr_prof_frame_end(uint64_t frame);
 void dcr_time_tick(void);
 void dcr_il2cpp_report(void);
-int su_video_pending(void);
-void su_video_play(void *dpy, void *surf, void *ctx);
 void dcr_il2cpp_video_done(void);
 void *b_eglGetCurrentDisplay(void);
 void *b_eglGetCurrentSurface(int which);
@@ -113,10 +112,11 @@ void port_gl_before_swap(void) {
   g_egl_dpy = b_eglGetCurrentDisplay();
   g_egl_surf = b_eglGetCurrentSurface(0x3059 /* EGL_DRAW */);
   g_egl_ctx = b_eglGetCurrentContext();
-  if (done)
-    return;
-  done = 1;
-  nwindowSetTransform(nwindowGetDefault(), dcr_config()->tate_left ? HAL_TRANSFORM_ROT_270 : HAL_TRANSFORM_ROT_90);
+  if (!done) {
+    done = 1;
+    nwindowSetTransform(nwindowGetDefault(), dcr_config()->tate_left ? HAL_TRANSFORM_ROT_270 : HAL_TRANSFORM_ROT_90);
+  }
+  su_vp_on_before_swap();
 }
 
 /* For the watchdog (the runtime's watchdog.c): frames completed. Whether a
@@ -139,6 +139,7 @@ static void *native(const char *name, int required) {
  * the log and holds the clocks; the player is paused and resumed here. Both
  * run from rt_applet_poll() in the frame loop, on this thread. */
 void port_focus_lost(void) {
+  su_vp_set_paused(1);
   if (U.focusChanged) U.focusChanged(g_jni_env, g_thiz, 0);
   if (U.pause) U.pause(g_jni_env, g_thiz);
   dcr_vsync_set_paused(1);
@@ -148,6 +149,7 @@ void port_focus_gained(void) {
   dcr_vsync_set_paused(0);
   if (U.resume) U.resume(g_jni_env, g_thiz);
   if (U.focusChanged) U.focusChanged(g_jni_env, g_thiz, 1);
+  su_vp_set_paused(0);
 }
 
 /* ------------------------------------------------------------------ boot */
@@ -305,6 +307,8 @@ int dcr_boot_run(void) {
     dcr_boost_frame_begin();
     dcr_prof_frame_begin();
     jboolean alive = U.render(g_jni_env, g_thiz);
+    if (su_vp_tick())
+      dcr_il2cpp_video_done();
     if (su_video_pending()) {
       /* Handheld.PlayFullScreenMovie: the Java side paused the player, played
        * the movie over it and resumed it after (su_video.c). The engine lets
@@ -314,7 +318,6 @@ int dcr_boot_run(void) {
       su_video_play(g_egl_dpy, g_egl_surf, g_egl_ctx);
       if (U.resume)
         U.resume(g_jni_env, g_thiz);
-      dcr_il2cpp_video_done();
     }
     dcr_prof_frame_end(frames + 1);
     dcr_boost_frame_end(frames + 1);
