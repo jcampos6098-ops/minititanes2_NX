@@ -30,6 +30,7 @@
 int dcr_time_install(void);
 int dcr_il2cpp_install(void);
 void dcr_il2cpp_video_install(void);
+void dcr_il2cpp_shop_font_install(void);
 int dcr_vsync_init(void);
 int dcr_boot_run(void);
 void dcr_fmod_patch_voices(void);
@@ -250,6 +251,7 @@ int port_load(const char *apk) {
   dcr_vsync_init();   /* WaitVSync's mutex/cond/counter */
   dcr_il2cpp_install(); /* Boehm GC bridge */
   dcr_il2cpp_video_install(); /* the intro, through su_video.c */
+  dcr_il2cpp_shop_font_install(); /* per-box font material on shop boxes */
   return 0;
 }
 

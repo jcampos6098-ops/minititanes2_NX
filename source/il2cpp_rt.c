@@ -310,6 +310,66 @@ void dcr_il2cpp_video_install(void) {
 }
 #endif
 
+/* ---------------------------------------------------------- Shop font fix
+ * In Spanish/localized builds, LocalizedText::Start() -> UpdateFont() swaps
+ * FigureNameTextMP on active ShopToyBox front panels from baveuse SDF1 (512x512
+ * atlas) to FREDFREDBURGERHEADLINE-BLACK SDF (1024x1024 atlas), while hidden
+ * back boxes keep baveuse SDF1 until revealed. ShopController::AddSharedFontMaterial
+ * matches cached fonts only by faceColor/outlineColor and overwrites front boxes'
+ * fontSharedMaterial with a mismatched font atlas, slicing figure names into
+ * garbled blocks. Color each text component's own font material instead. */
+#if DCR_PATCH_IL2CPP_SHOP_FONT
+#define RVA_SHOP_ADD_SHARED_FONT  0x020d5bccu /* ShopController::AddSharedFontMaterial */
+#define RVA_TMP_SET_FACE_COLOR    0x00a214a8u /* TMPro.TMP_Text::set_faceColor */
+#define RVA_TMP_SET_OUTLINE_COLOR 0x00a21644u /* TMPro.TMP_Text::set_outlineColor */
+#define OFF_TMP_FACE_COLOR        0x154u      /* TMP_Text::m_faceColor */
+#define OFF_TMP_OUTLINE_COLOR     0x158u      /* TMP_Text::m_outlineColor */
+
+static const uint32_t k_guard_shop_add_font[4]  = {0xe92d4ff0u, 0xe28db01cu, 0xe24dd00cu, 0xe1a05000u};
+static const uint32_t k_guard_tmp_set_face[4]   = {0xe92d4830u, 0xe28db008u, 0xe1a04000u, 0xe3a02000u};
+static const uint32_t k_guard_tmp_set_outline[4] = {0xe92d4830u, 0xe28db008u, 0xe1a04000u, 0xe3a02000u};
+
+typedef void (*fn_tmp_set_color)(void *text, uint32_t color, void *method);
+static fn_tmp_set_color g_tmp_set_face;
+static fn_tmp_set_color g_tmp_set_outline;
+
+static void tt2_shop_add_shared_font_material(void *self, void *text, uint32_t face_color,
+                                              uint32_t outline_color, void *method) {
+  (void)self, (void)method;
+  if (!text)
+    return;
+  /* Force TMP_Text::set_faceColor / set_outlineColor to push colors onto the
+   * box's current (localized) font material even after DelayRecheckFontMaterial. */
+  *(uint32_t *)((uintptr_t)text + OFF_TMP_FACE_COLOR) = ~face_color;
+  *(uint32_t *)((uintptr_t)text + OFF_TMP_OUTLINE_COLOR) = ~outline_color;
+  g_tmp_set_face(text, face_color, NULL);
+  g_tmp_set_outline(text, outline_color, NULL);
+}
+
+void dcr_il2cpp_shop_font_install(void) {
+  const uintptr_t b = (uintptr_t)il2cpp_mod.load_virtbase;
+  int ok = 0;
+  if (dcr_guard_ok(&il2cpp_mod, RVA_TMP_SET_FACE_COLOR, k_guard_tmp_set_face, "TMP_Text.set_faceColor") &&
+      dcr_guard_ok(&il2cpp_mod, RVA_TMP_SET_OUTLINE_COLOR, k_guard_tmp_set_outline, "TMP_Text.set_outlineColor")) {
+    const uint32_t *f_words = (const uint32_t *)(b + RVA_TMP_SET_FACE_COLOR);
+    const uint32_t *o_words = (const uint32_t *)(b + RVA_TMP_SET_OUTLINE_COLOR);
+    if (f_words[4] == 0xe5940154u && o_words[4] == 0xe5940158u) {
+      g_tmp_set_face = (fn_tmp_set_color)(b + RVA_TMP_SET_FACE_COLOR);
+      g_tmp_set_outline = (fn_tmp_set_color)(b + RVA_TMP_SET_OUTLINE_COLOR);
+      ok = dcr_hook(&il2cpp_mod, RVA_SHOP_ADD_SHARED_FONT, k_guard_shop_add_font,
+                    (void *)tt2_shop_add_shared_font_material, "ShopController.AddSharedFontMaterial");
+    } else {
+      debugPrintf("[il2cpp] TMP_Text field-offset guard mismatch (0x%08lx, 0x%08lx)\n",
+                  (unsigned long)f_words[4], (unsigned long)o_words[4]);
+    }
+  }
+  debugPrintf("[il2cpp] ShopController.AddSharedFontMaterial: per-box font material fix %s\n",
+              ok ? "armed" : "NOT armed");
+}
+#else
+void dcr_il2cpp_shop_font_install(void) {}
+#endif
+
 /* dcr_prof.c's names for managed frames came from Mono's tables, and its
  * stop-the-world total from the Mono bridge. */
 int dcr_mono_method_name(uint32_t addr, char *buf, size_t cap) {
