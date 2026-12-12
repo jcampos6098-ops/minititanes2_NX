@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <switch.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -67,6 +68,50 @@ typedef struct {
 
 static FakeFd g_fake[FAKE_FD_MAX];
 static Mutex g_fake_lock;
+
+/* ============================ virtual cache fds =========================== */
+#define CACHE_FD_BASE 0x5000
+#define CACHE_FD_MAX 256
+
+typedef struct {
+  int active;
+  int slot;
+  uint64_t pos;
+  uint64_t size;
+  int status_flags;
+} CacheFd;
+
+static CacheFd g_cache_fds[CACHE_FD_MAX];
+static Mutex g_cache_fd_lock;
+
+static int cache_fd_alloc(int slot, int status_flags) {
+  uint64_t size = dcr_apkcache_slot_size(slot);
+  if (size == 0)
+    return -1;
+  mutexLock(&g_cache_fd_lock);
+  for (int i = 0; i < CACHE_FD_MAX; i++) {
+    if (!g_cache_fds[i].active) {
+      g_cache_fds[i].active = 1;
+      g_cache_fds[i].slot = slot;
+      g_cache_fds[i].pos = 0;
+      g_cache_fds[i].size = size;
+      g_cache_fds[i].status_flags = status_flags;
+      mutexUnlock(&g_cache_fd_lock);
+      return CACHE_FD_BASE + i;
+    }
+  }
+  mutexUnlock(&g_cache_fd_lock);
+  return -1;
+}
+
+static CacheFd *cache_fd_get(int fd) {
+  if (fd < CACHE_FD_BASE || fd >= CACHE_FD_BASE + CACHE_FD_MAX)
+    return NULL;
+  CacheFd *cf = &g_cache_fds[fd - CACHE_FD_BASE];
+  return cf->active ? cf : NULL;
+}
+
+int b_is_cache_fd(int fd) { return cache_fd_get(fd) != NULL; }
 
 /* Bumped (and futex-woken) whenever a pipe gains data, loses a writer, or an
  * ALooper is woken: poll/select and ALooper_pollOnce sleep on it instead of
@@ -658,6 +703,21 @@ int b_open(const char *path, int lflags, ...) {
     return fd < 0 ? (b_set_errno(L_EMFILE), -1) : fd;
   }
 
+  if ((lflags & L_O_ACCMODE) == L_O_RDONLY) {
+    int cslot = dcr_apkcache_open_slot(real);
+    if (cslot >= 0) {
+      int cfd = cache_fd_alloc(cslot, lflags & ~L_O_CREAT);
+      if (cfd >= 0) {
+        static int ctraced;
+        if (dcr_path_traced(path) && ctraced < 48) {
+          ctraced++;
+          debugPrintf("[io] open(%s) -> cache fd %d (slot %d)\n", path, cfd, cslot);
+        }
+        return cfd;
+      }
+    }
+  }
+
   u64 t_open = armGetSystemTick();
   int fd = open(real, flags_linux_to_newlib(lflags), mode ? mode : 0666);
   if (dcr_io_tagged_thread) {
@@ -711,6 +771,27 @@ int b_open(const char *path, int lflags, ...) {
 /* ============================ read / write ================================ */
 
 ssize_t b_read(int fd, void *buf, size_t n) {
+  CacheFd *cf = cache_fd_get(fd);
+  if (cf) {
+    if (cf->pos >= cf->size || n == 0)
+      return 0;
+    uint64_t t0 = armGetSystemTick();
+    ssize_t r = dcr_apkcache_read_slot(cf->slot, cf->pos, buf, n);
+    if (r > 0) {
+      cf->pos += (uint64_t)r;
+      __atomic_fetch_add(&g_rd_bytes, (uint64_t)r, __ATOMIC_RELAXED);
+    } else if (r < 0) {
+      b_set_errno(L_EIO);
+    }
+    u64 took = armGetSystemTick() - t0;
+    __atomic_fetch_add(&g_rd_ticks, took, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&g_rd_calls, 1, __ATOMIC_RELAXED);
+    if (dcr_io_tagged_thread) {
+      __atomic_fetch_add(&g_gl_reads, 1, __ATOMIC_RELAXED);
+      __atomic_fetch_add(&g_gl_ticks, took, __ATOMIC_RELAXED);
+    }
+    return r;
+  }
   FakeFd *f = fake_get(fd);
   if (!f) {
     uint64_t t0 = armGetSystemTick();
@@ -793,6 +874,10 @@ ssize_t b_write(int fd, const void *buf, size_t n) {
                 (k && line[k - 1] == '\n') ? "" : "\n");
     return (ssize_t)n;
   }
+  if (cache_fd_get(fd)) {
+    b_set_errno(L_EBADF);
+    return -1;
+  }
   FakeFd *f = fake_get(fd);
   if (!f) {
     ssize_t r = write(fd, buf, n);
@@ -853,6 +938,13 @@ int b_close(int fd) {
     return port_net_close(fd);
   if (b_is_socket_fd(fd)) /* an offline socket: its slot comes free */
     return b_socket_close(fd);
+  CacheFd *cf = cache_fd_get(fd);
+  if (cf) {
+    mutexLock(&g_cache_fd_lock);
+    cf->active = 0;
+    mutexUnlock(&g_cache_fd_lock);
+    return 0;
+  }
   FakeFd *f = fake_get(fd);
   if (!f) {
     if (fd >= 0 && fd <= 2)
@@ -893,6 +985,18 @@ int b_close(int fd) {
 
 /* ================================ seeking ================================= */
 b_off64_t b_lseek64(int fd, b_off64_t off, int whence) {
+  CacheFd *cf = cache_fd_get(fd);
+  if (cf) {
+    b_off64_t base = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? (b_off64_t)cf->pos
+                                                                 : (b_off64_t)cf->size;
+    b_off64_t np = base + off;
+    if ((whence != SEEK_SET && whence != SEEK_CUR && whence != SEEK_END) || np < 0) {
+      b_set_errno(L_EINVAL);
+      return -1;
+    }
+    cf->pos = (uint64_t)np;
+    return np;
+  }
   FakeFd *f = fake_get(fd);
   if (!f) {
     off_t r = lseek(fd, (off_t)off, whence);
@@ -924,11 +1028,27 @@ b_off_t b_lseek(int fd, b_off_t off, int whence) {
 }
 
 /* ================================== stat ================================== */
-static void conv_stat(struct b_stat *o, const struct stat *s) {
+static uint32_t path_hash_ci(const char *s) {
+  uint32_t h = 2166136261u;
+  if (!s)
+    return 1u;
+  for (; *s; s++) {
+    unsigned char c = (unsigned char)*s;
+    if (c >= 'A' && c <= 'Z')
+      c = (unsigned char)(c - 'A' + 'a');
+    h ^= c;
+    h *= 16777619u;
+  }
+  return h ? h : 1u;
+}
+
+static void conv_stat_path(struct b_stat *o, const struct stat *s, const char *real) {
+  uint32_t ino = real ? path_hash_ci(real) : (s->st_ino ? (uint32_t)s->st_ino : 1u);
+  int32_t mt = s->st_mtime ? (int32_t)s->st_mtime : 1700000000;
   memset(o, 0, sizeof *o);
-  o->st_dev = s->st_dev;
-  o->__st_ino = (unsigned long)s->st_ino;
-  o->st_ino = s->st_ino;
+  o->st_dev = 1;
+  o->__st_ino = (unsigned long)ino;
+  o->st_ino = ino;
   o->st_mode = s->st_mode;
   o->st_nlink = s->st_nlink ? s->st_nlink : 1;
   o->st_uid = 10123;
@@ -936,17 +1056,25 @@ static void conv_stat(struct b_stat *o, const struct stat *s) {
   o->st_size = s->st_size;
   o->st_blksize = 4096;
   o->st_blocks = (s->st_size + 511) / 512;
-  o->st_atim.tv_sec = (int32_t)s->st_atime;
-  o->st_mtim.tv_sec = (int32_t)s->st_mtime;
-  o->st_ctim.tv_sec = (int32_t)s->st_ctime;
+  o->st_atim.tv_sec = mt;
+  o->st_mtim.tv_sec = mt;
+  o->st_ctim.tv_sec = mt;
 }
 
 static void fake_stat(struct b_stat *o, unsigned mode, long long size) {
   memset(o, 0, sizeof *o);
+  o->st_dev = 1;
+  o->__st_ino = 1;
+  o->st_ino = 1;
   o->st_mode = mode;
   o->st_nlink = 1;
+  o->st_uid = 10123;
+  o->st_gid = 10123;
   o->st_size = size;
   o->st_blksize = 4096;
+  o->st_atim.tv_sec = 1700000000;
+  o->st_mtim.tv_sec = 1700000000;
+  o->st_ctim.tv_sec = 1700000000;
 }
 
 int b_stat(const char *path, struct b_stat *out) {
@@ -966,6 +1094,20 @@ int b_stat(const char *path, struct b_stat *out) {
   char buf[DCR_PATH_MAX];
   struct stat st;
   const char *real = dcr_translate_path(path, buf, sizeof buf);
+  int cslot = dcr_apkcache_match(real);
+  if (cslot >= 0) {
+    uint64_t csz = dcr_apkcache_slot_size(cslot);
+    if (csz > 0) {
+      int32_t mt = (int32_t)dcr_apkcache_slot_mtime(cslot);
+      uint32_t ino = path_hash_ci(real);
+      fake_stat(out, L_S_IFREG | 0444, (long long)csz);
+      out->__st_ino = (unsigned long)ino;
+      out->st_ino = ino;
+      if (mt)
+        out->st_atim.tv_sec = out->st_mtim.tv_sec = out->st_ctim.tv_sec = mt;
+      return 0;
+    }
+  }
   /* libnx's stat() opens the file to read its size; on a file we hold open
    * for writing that open fails (2-0xE02, see "paths of open files"), so ask
    * our handle instead. Unity checks each cached AssetBundle's size this way
@@ -977,7 +1119,7 @@ int b_stat(const char *path, struct b_stat *out) {
   }
   if (wfd >= 0 && fstat(wfd, &st) == 0) {
     st.st_mode = (st.st_mode & ~S_IFMT) | S_IFREG;
-    conv_stat(out, &st);
+    conv_stat_path(out, &st, real);
     return 0;
   }
   if (stat(real, &st) != 0) {
@@ -988,7 +1130,7 @@ int b_stat(const char *path, struct b_stat *out) {
   }
   if (dcr_path_traced(path))
     debugPrintf("[io] stat(%s): %lld bytes\n", path, (long long)st.st_size);
-  conv_stat(out, &st);
+  conv_stat_path(out, &st, real);
   return 0;
 }
 
@@ -998,6 +1140,18 @@ int b_fstat(int fd, struct b_stat *out) {
   if (!out) {
     b_set_errno(L_EFAULT);
     return -1;
+  }
+  CacheFd *cf = cache_fd_get(fd);
+  if (cf) {
+    const char *cp = dcr_apkcache_slot_path(cf->slot);
+    uint32_t ino = path_hash_ci(cp);
+    int32_t mt = (int32_t)dcr_apkcache_slot_mtime(cf->slot);
+    fake_stat(out, L_S_IFREG | 0444, (long long)cf->size);
+    out->__st_ino = (unsigned long)ino;
+    out->st_ino = ino;
+    if (mt)
+      out->st_atim.tv_sec = out->st_mtim.tv_sec = out->st_ctim.tv_sec = mt;
+    return 0;
   }
   FakeFd *f = fake_get(fd);
   if (f) {
@@ -1016,7 +1170,7 @@ int b_fstat(int fd, struct b_stat *out) {
     b_fix_errno();
     return -1;
   }
-  conv_stat(out, &st);
+  conv_stat_path(out, &st, NULL);
   return 0;
 }
 
@@ -1097,6 +1251,53 @@ int b_truncate(const char *path, b_off_t len) {
   return r;
 }
 
+static void mkdirs_parent(const char *path) {
+  char tmp[DCR_PATH_MAX];
+  size_t len = strlen(path);
+  if (len >= sizeof tmp)
+    return;
+  memcpy(tmp, path, len + 1);
+  char *p = tmp;
+  if (strncmp(p, "sdmc:/", 6) == 0)
+    p += 6;
+  else if (*p == '/')
+    p++;
+  for (; *p; p++) {
+    if (*p == '/') {
+      *p = 0;
+      mkdir(tmp, 0777);
+      *p = '/';
+    }
+  }
+}
+
+static int rm_rf(const char *path, int depth) {
+  if (depth > 16)
+    return -1;
+  DIR *d = opendir(path);
+  if (!d)
+    return rmdir(path);
+  struct dirent *de;
+  while ((de = readdir(d)) != NULL) {
+    if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
+      continue;
+    char child[DCR_PATH_MAX + 300];
+    size_t lp = strlen(path), ln = strlen(de->d_name);
+    if (lp + 1 + ln + 1 > sizeof child)
+      continue;
+    memcpy(child, path, lp);
+    child[lp] = '/';
+    memcpy(child + lp + 1, de->d_name, ln + 1);
+    struct stat st;
+    if (stat(child, &st) == 0 && S_ISDIR(st.st_mode))
+      rm_rf(child, depth + 1);
+    else
+      unlink(child);
+  }
+  closedir(d);
+  return rmdir(path);
+}
+
 int b_rename(const char *from, const char *to) {
   char b1[DCR_PATH_MAX], b2[DCR_PATH_MAX];
   if (!from || !to) {
@@ -1105,14 +1306,24 @@ int b_rename(const char *from, const char *to) {
   }
   const char *f = dcr_translate_path(from, b1, sizeof b1);
   const char *t = dcr_translate_path(to, b2, sizeof b2);
-  /* fsdev will not replace an existing target; POSIX rename does -- a file,
-   * or an EMPTY directory (rmdir refuses anything else, as rename would). */
   dcr_dircache_forget();
   struct stat fst;
-  if (stat(f, &fst) == 0 && S_ISDIR(fst.st_mode))
-    rmdir(t);
-  else
-    unlink(t);
+  if (stat(f, &fst) != 0) {
+    int e = errno;
+    b_fix_errno();
+    log_fs_failure("b_rename", from, e);
+    return -1;
+  }
+  if (strcasecmp(f, t) == 0)
+    return strcmp(f, t) == 0 ? 0 : (rename(f, t) == 0 ? 0 : (b_fix_errno(), -1));
+  mkdirs_parent(t);
+  struct stat tst;
+  if (stat(t, &tst) == 0) {
+    if (S_ISDIR(tst.st_mode))
+      rm_rf(t, 0);
+    else
+      unlink(t);
+  }
   int r = rename(f, t);
   if (r < 0) {
     int e = errno;
@@ -1123,7 +1334,7 @@ int b_rename(const char *from, const char *to) {
 }
 
 int b_ftruncate(int fd, b_off_t len) {
-  if (fake_get(fd)) {
+  if (cache_fd_get(fd) || fake_get(fd)) {
     b_set_errno(L_EINVAL);
     return -1;
   }
@@ -1134,7 +1345,7 @@ int b_ftruncate(int fd, b_off_t len) {
 }
 
 int b_fsync(int fd) {
-  if (fake_get(fd) || fd <= 2)
+  if (cache_fd_get(fd) || fake_get(fd) || fd <= 2)
     return 0;
   int r = fsync(fd);
   if (r < 0)
@@ -1241,6 +1452,7 @@ int b_fcntl(int fd, int cmd, ...) {
   va_end(ap);
   if (port_net_owns(fd))
     return port_net_fcntl(fd, cmd, arg);
+  CacheFd *cf = cache_fd_get(fd);
   FakeFd *f = fake_get(fd);
   switch (cmd) {
   case L_F_GETFD:
@@ -1248,9 +1460,11 @@ int b_fcntl(int fd, int cmd, ...) {
   case L_F_SETFD:
     return 0;
   case L_F_GETFL:
-    return f ? f->status_flags : L_O_RDWR;
+    return cf ? cf->status_flags : (f ? f->status_flags : L_O_RDWR);
   case L_F_SETFL:
-    if (f)
+    if (cf)
+      cf->status_flags = (cf->status_flags & L_O_ACCMODE) | ((int)arg & ~L_O_ACCMODE);
+    else if (f)
       f->status_flags = (f->status_flags & L_O_ACCMODE) | ((int)arg & ~L_O_ACCMODE);
     return 0;
   case L_F_GETLK:
@@ -1259,6 +1473,17 @@ int b_fcntl(int fd, int cmd, ...) {
     return 0;
   case L_F_DUPFD:
   case L_F_DUPFD_CLOEXEC:
+    if (cf) {
+      int nfd = cache_fd_alloc(cf->slot, cf->status_flags);
+      if (nfd >= 0) {
+        CacheFd *ncf = cache_fd_get(nfd);
+        if (ncf)
+          ncf->pos = cf->pos;
+        return nfd;
+      }
+      b_set_errno(L_EMFILE);
+      return -1;
+    }
     if (!f) {
       int r = dup(fd);
       if (r < 0)
@@ -1276,7 +1501,7 @@ int b_fcntl(int fd, int cmd, ...) {
 int b_dup2(int oldfd, int newfd) {
   if (newfd >= 0 && newfd <= 2)
     return newfd; /* the engine redirecting stdout/stderr: keep ours */
-  if (fake_get(oldfd) || fake_get(newfd)) {
+  if (cache_fd_get(oldfd) || cache_fd_get(newfd) || fake_get(oldfd) || fake_get(newfd)) {
     b_set_errno(L_EBADF);
     return -1;
   }
@@ -1541,6 +1766,19 @@ ssize_t b_sendfile(int out_fd, int in_fd, b_off_t *off, size_t count) {
  * Only when that open fails (a file open for writing: Horizon allows one
  * handle then) is the position borrowed, and logged. */
 size_t b_pread_all(int fd, void *buf, size_t len, b_off64_t off) {
+  CacheFd *cf = cache_fd_get(fd);
+  if (cf) {
+    if (off < 0 || (uint64_t)off >= cf->size)
+      return 0;
+    size_t done = 0;
+    while (done < len) {
+      ssize_t r = dcr_apkcache_read_slot(cf->slot, (uint64_t)off + done, (char *)buf + done, len - done);
+      if (r <= 0)
+        break;
+      done += (size_t)r;
+    }
+    return done;
+  }
   FakeFd *f = fake_get(fd);
   if (f) {
     if (f->kind != FK_MEM || off >= (b_off64_t)f->size)

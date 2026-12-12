@@ -60,10 +60,10 @@ void port_report_boot(void) {
 }
 
 const char *port_apk_help(void) {
-  return "Copia el archivo .apk de Mini Titanes 2 (armeabi-v7a) en esta carpeta\n"
+  return "Copia el archivo .apk de Mini Titanes 2 (v1.1.10) en esta carpeta\n"
          "(cualquier nombre, por ejemplo: game.apk) y su archivo .obb dentro de\n"
          "obb/ (cualquier nombre, por ejemplo: obb/obb.obb).\n"
-         "Las librerias se extraen del APK en el primer inicio y los datos se leen del OBB.";
+         "Ejecuta el juego desde un forwarder (.nsp) en el menu HOME.";
 }
 
 /* Auto-detect the main *.obb file in <root>/obb/, regardless of filename.
@@ -156,6 +156,8 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
 /* The paths worth a log line: Unity's asset bundles and its reads inside the
  * APK or OBB. Its routine probes under assets/bin/Data are not news. */
 int dcr_path_traced(const char *p) {
+  if (!dcr_config()->log_io)
+    return 0;
   if (!p || strstr(p, "/assets/bin/Data/"))
     return 0;
   return strstr(p, "AssetBundles") || strstr(p, "jar:") || strstr(p, ".apk/") ||

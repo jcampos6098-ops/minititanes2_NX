@@ -62,7 +62,7 @@ int port_launcher_check(char *status, size_t scap, char *help, size_t hcap) {
 }
 
 void port_launcher_apk_help(void) {
-  printf("\nCopia el archivo .apk de Mini Titanes 2 (armeabi-v7a, cualquier nombre,\n"
+  printf("\nCopia el archivo .apk de Mini Titanes 2 (v1.1.10, cualquier nombre,\n"
          "ej. game.apk) en:\n  %s/\n",
          GAME_DIR);
 }
@@ -70,5 +70,6 @@ void port_launcher_apk_help(void) {
 void port_launcher_instructions(void) {
   printf("  1. copia el .apk (ej. game.apk) en " PORT_ROOT_PATH "/\n"
          "     y el .obb (ej. obb.obb) en " PORT_ROOT_PATH "/obb/\n"
-         "     (no importa el nombre de los archivos mientras sean de Mini Titanes 2)\n");
+         "     (no importa el nombre de los archivos mientras sean de Mini Titanes 2)\n"
+         "  2. abrelo desde un forwarder (.nsp) instalado en el menu HOME\n");
 }

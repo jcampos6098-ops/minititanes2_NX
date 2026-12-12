@@ -22,6 +22,7 @@
 
 #include "bionic.h"
 #include "bionic_io.h"
+#include "tt2_mem.h"
 #include "dcr_path.h"
 #include "rt_settings.h"
 #include "util.h"
@@ -138,6 +139,21 @@ void *b_fopen(const char *path, const char *mode) {
     b_set_errno(L_ENOENT);
     return NULL;
   }
+  if (!writes && dcr_apkcache_open_slot(real) >= 0) {
+    int fd = b_open(path, L_O_RDONLY);
+    if (fd >= 0) {
+      FILE *cf = fake_fdopen(fd);
+      if (!cf) {
+        b_close(fd);
+        b_set_errno(L_ENOMEM);
+        return NULL;
+      }
+      setvbuf(cf, NULL, _IOFBF, 16384);
+      if (dcr_path_traced(path))
+        debugPrintf("[io] fopen(%s, %s) -> cache fd %d (%p)\n", path, mode, fd, (void *)cf);
+      return cf;
+    }
+  }
   u64 t0 = armGetSystemTick();
   FILE *f = fopen(real, mode);
   if (f && writes)
@@ -166,7 +182,7 @@ void *b_fopen(const char *path, const char *mode) {
 }
 
 void *b_fdopen(int fd, const char *mode) {
-  if (b_is_fake_fd(fd))
+  if (b_is_fake_fd(fd) || b_is_cache_fd(fd))
     return fake_fdopen(fd);
   FILE *f = fdopen(fd, mode);
   if (!f)
@@ -178,7 +194,7 @@ int b_fclose(void *fp) {
   if (std_kind(fp) != S_NONE)
     return 0;
   int fd = fileno((FILE *)fp);
-  if (fd >= 0 && !b_is_fake_fd(fd))
+  if (fd >= 0 && !b_is_fake_fd(fd) && !b_is_cache_fd(fd))
     b_untrack_open(fd);
   return fclose((FILE *)fp);
 }

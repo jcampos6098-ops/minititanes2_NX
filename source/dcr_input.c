@@ -98,9 +98,22 @@ static float g_view_sx = 1.0f, g_view_sy = 1.0f; /* panel -> view */
 static DcrMotion g_cur;
 static int g_cursor_pid = -1, g_swipe_pid = -1; /* the pad's fingers (pad_frame); -1 none */
 static int64_t g_down_ms;
+static int64_t g_last_event_ms;
 static u64 g_ts_held; /* buttons the test script holds (see ts_frame) */
 
 static int64_t now_ms(void) { return (int64_t)(dcr_monotonic_ns() / 1000000ull); }
+
+static int64_t next_event_ms(int is_down) {
+  int64_t t = now_ms();
+  if (t < g_last_event_ms)
+    t = g_last_event_ms;
+  if (is_down)
+    g_down_ms = t;
+  else if (t < g_down_ms)
+    t = g_down_ms;
+  g_last_event_ms = t;
+  return t;
+}
 
 /* hid SetSupportedNpadIdType (command 102), with 32-bit IDs: players 1-8 and
  * handheld (see the notes at the top). */
@@ -164,8 +177,9 @@ static void send_motion(int action) {
     return;
   *m = g_cur;
   m->action = action;
+  int64_t t = next_event_ms((action & 0xff) == AM_DOWN && g_cur.count == 1);
   m->down_time_ms = g_down_ms;
-  m->event_time_ms = now_ms();
+  m->event_time_ms = t;
   m->source = SRC_TOUCH;
   if (g_logged_touches < 4 && ((action & 0xff) == AM_DOWN || (action & 0xff) == AM_UP)) {
     int w, h;
@@ -193,7 +207,7 @@ static void ptr_down(int id, float x, float y) {
   g_cur.x[i] = x;
   g_cur.y[i] = y;
   if (g_cur.count == 1) {
-    g_down_ms = now_ms();
+    g_down_ms = next_event_ms(1);
     send_motion(AM_DOWN);
   } else {
     send_motion(AM_POINTER_DOWN | (i << 8));
@@ -217,7 +231,7 @@ static void touch_frame(void) {
   HidTouchScreenState ts = {0};
   hidGetTouchScreenStates(&ts, 1);
   int seen[DCR_MAX_POINTERS] = {0};
-  int moved = 0;
+  int moved = 0, held = 0;
   for (int k = 0; k < ts.count && k < 8; k++) {
     int id = (int)ts.touches[k].finger_id;
     /* panel space (1280x720) -> view space (the rendering size), turned as
@@ -229,15 +243,18 @@ static void touch_frame(void) {
     if (i < 0) {
       ptr_down(id, x, y);
       i = find_ptr(id);
-    } else if (g_cur.x[i] != x || g_cur.y[i] != y) {
-      g_cur.x[i] = x;
-      g_cur.y[i] = y;
-      moved = 1;
+    } else {
+      held = 1;
+      if (g_cur.x[i] != x || g_cur.y[i] != y) {
+        g_cur.x[i] = x;
+        g_cur.y[i] = y;
+        moved = 1;
+      }
     }
     if (i >= 0)
       seen[i] = 1;
   }
-  if (moved)
+  if (moved || held)
     send_motion(AM_MOVE);
   for (int i = g_cur.count - 1; i >= 0; i--)
     if (!seen[i] && g_cur.id[i] != g_cursor_pid && g_cur.id[i] != g_swipe_pid &&
@@ -622,7 +639,7 @@ static void pad_frame(void) {
       ptr_up(g_cursor_pid);
     g_cursor_pid = -1;
     g_cdown = 0;
-  } else if (g_cdown && moved && g_cursor_pid >= 0) {
+  } else if (g_cdown && g_cursor_pid >= 0) {
     const int i = find_ptr(g_cursor_pid);
     if (i >= 0) {
       g_cur.x[i] = g_cx, g_cur.y[i] = g_cy;

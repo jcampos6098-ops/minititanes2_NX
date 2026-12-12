@@ -20,7 +20,7 @@
 /* The APK, by its package (any filename). The game's data is in its expansion
  * file (*.obb, any filename) inside obb/ of the game folder (dcr_path.c and
  * port_path_fixup() map Android/obb/<package>/ there). */
-#define PORT_APK_DESC "Mini Titanes 2 (armeabi-v7a)"
+#define PORT_APK_DESC "Mini Titanes 2"
 #define PORT_APK_ROLES                                                                        \
   {.what = "Mini Titanes 2", .name = "game.apk",                                              \
    .package = "com.turner.ttgfigures2", .flags = RT_APK_HIGHEST_VERSION}
@@ -57,7 +57,7 @@
 
 /* ------------------------------------------------------------------ memory */
 #define RT_GFX_RESERVE_MB       32u           /* headroom outside svcSetHeapSize for kernel/nvmap */
-#define RT_APKCACHE_MAX_BLOCKS  1024          /* 128 MB shared RAM block cache (APK + OBBs) */
+#define RT_APKCACHE_MAX_BLOCKS  4096          /* 256 MB shared RAM block cache (APK + OBBs, 64 KB/blk) */
 #define RT_APKCACHE_KEEP_FREE   (384u << 20)  /* stop growing cache if < 384 MB free in dlmalloc */
 
 /* ------------------------------------------------------------------ I/O */

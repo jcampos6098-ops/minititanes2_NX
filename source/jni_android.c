@@ -300,6 +300,7 @@ F(ai_minSdk) { return jv_i(19); }
 F(ai_uid) { return jv_i(10123); }
 F(ai_metaData) { return jv_l(jni_retain(metadata_bundle())); }
 F(ai_name) { return jv_l(jni_str(C_ACTIVITY)); }
+F(ai_null) { return jv_l(NULL); }
 F(pi_versionName) { return jv_l(jni_str(dcr_manifest_version_name())); }
 F(pi_versionCode) { return jv_i(dcr_manifest_version_code()); }
 F(pi_installTime) { return jv_j(1546300800000ll); /* 2019-01-01 */ }
@@ -367,15 +368,35 @@ F(bv_CODENAME) { return jv_l(jni_str("REL")); }
 F(bv_SDK) { return jv_l(jni_str("28")); }
 
 /* ====================== display / window / resources ====================== */
-/* xhdpi at 720p; the same physical size at other resolutions (1080p: 3.0,
- * 480 dpi), so dp sizes and the game's dpi-based swipe distance hold. */
-#define DENSITY (2.0f * (float)win_h() / 720.0f)
-#define DPI (320 * win_h() / 720)
+/* Scale density/DPI by the view's short side so portrait 720x1280 reports
+ * true Switch handheld metrics (1.5x density, ~237-240 DPI, ~6.2" diagonal)
+ * instead of inflating DPI from the 1280px height. */
+static inline float disp_short_scale(void) {
+  int w = win_w(), h = win_h(), s = w < h ? w : h;
+  return (float)s / 720.0f;
+}
+#define DENSITY (1.5f * disp_short_scale())
+#define DPI ((int)(240.0f * disp_short_scale() + 0.5f))
+#define XDPI (237.0f * disp_short_scale()) /* 6.2" panel */
 F(dm_widthPixels) { return jv_i(win_w()); }
 F(dm_heightPixels) { return jv_i(win_h()); }
 F(dm_density) { return jv_f(DENSITY); }
 F(dm_densityDpi) { return jv_i(DPI); }
-F(dm_xdpi) { return jv_f(237.0f * (float)win_w() / 720.0f); /* 6.2" panel */ }
+F(dm_xdpi) { return jv_f(XDPI); }
+
+static void dm_populate(JObj *o) {
+  if (!o)
+    return;
+  jni_set_field(o, "widthPixels", jv_i(win_w()), 0);
+  jni_set_field(o, "heightPixels", jv_i(win_h()), 0);
+  jni_set_field(o, "density", jv_f(DENSITY), 0);
+  jni_set_field(o, "scaledDensity", jv_f(DENSITY), 0);
+  jni_set_field(o, "densityDpi", jv_i(DPI), 0);
+  jni_set_field(o, "xdpi", jv_f(XDPI), 0);
+  jni_set_field(o, "ydpi", jv_f(XDPI), 0);
+}
+H(dm_init) { dm_populate(self); return (jvalue){0}; }
+H(disp_getMetrics) { dm_populate(a[0].l); return (jvalue){0}; }
 
 F(cfg_orientation) { return jv_i(1); /* ORIENTATION_PORTRAIT */ }
 F(cfg_screenLayout) { return jv_i(0x23); /* SIZE_LARGE | LONG_YES */ }
@@ -387,6 +408,10 @@ F(cfg_touchscreen) { return jv_i(3); /* FINGER */ }
 F(cfg_densityDpi) { return jv_i(DPI); }
 F(cfg_screenWidthDp) { return jv_i((int)(win_w() / DENSITY)); }
 F(cfg_screenHeightDp) { return jv_i((int)(win_h() / DENSITY)); }
+F(cfg_smallestScreenWidthDp) {
+  int wdp = (int)(win_w() / DENSITY), hdp = (int)(win_h() / DENSITY);
+  return jv_i(wdp < hdp ? wdp : hdp);
+}
 F(cfg_fontScale) { return jv_f(1.0f); }
 F(cfg_locale) { return jv_l(jni_singleton("java/util/Locale")); }
 F(zero_int) { return jv_i(0); }
@@ -1051,10 +1076,13 @@ H(me_getAxisValue) {
   if (axis == 0) return jv_f(e->x[i]);
   if (axis == 1) return jv_f(e->y[i]);
   if (axis == 2) return jv_f(1.0f); /* pressure */
+  if (axis == 3) return jv_f(0.1f); /* size */
+  if (axis >= 4 && axis <= 7) return jv_f(28.0f * disp_short_scale()); /* touch/tool major/minor */
   return jv_f(0.0f);
 }
 H(me_getPressure) { return jv_f(1.0f); }
 H(me_getSize) { return jv_f(0.1f); }
+H(me_getTouchRadius) { return jv_f(28.0f * disp_short_scale()); }
 H(me_getToolType) { return jv_i(1); /* TOOL_TYPE_FINGER */ }
 H(me_getSource) { const DcrMotion *e = motion(self); return jv_i(e ? e->source : 0x1002); }
 H(me_getDeviceId) { const DcrMotion *e = motion(self); return jv_i(e ? e->device_id : 0); }
@@ -1268,6 +1296,7 @@ const JMethodDef jni_method_defs[] = {
     {"android/os/Bundle", "isEmpty", NULL, bundle_isEmpty},
     {"android/os/Bundle", "size", NULL, bundle_size},
     /* display, window, resources */
+    {"android/util/DisplayMetrics", "<init>", NULL, dm_init},
     {"android/content/res/Resources", "getConfiguration", NULL, res_getConfiguration},
     {"android/content/res/Resources", "getDisplayMetrics", NULL, res_getDisplayMetrics},
     {"android/content/res/Resources", "getIdentifier", NULL, res_getIdentifier},
@@ -1279,8 +1308,8 @@ const JMethodDef jni_method_defs[] = {
     {"android/view/Display", "getDisplayId", NULL, disp_zero},
     {"android/view/Display", "getRefreshRate", NULL, disp_getRefreshRate},
     {"android/view/Display", "getName", NULL, disp_getName},
-    {"android/view/Display", "getMetrics", NULL, noop},
-    {"android/view/Display", "getRealMetrics", NULL, noop},
+    {"android/view/Display", "getMetrics", NULL, disp_getMetrics},
+    {"android/view/Display", "getRealMetrics", NULL, disp_getMetrics},
     {"android/hardware/display/DisplayManager", "getDisplay", NULL, dm_getDisplay},
     {"android/hardware/display/DisplayManager", "getDisplays", NULL, dm_getDisplays},
     {"android/hardware/display/DisplayManager", "registerDisplayListener", NULL, noop},
@@ -1472,6 +1501,10 @@ const JMethodDef jni_method_defs[] = {
     {"android/view/MotionEvent", "getAxisValue", NULL, me_getAxisValue},
     {"android/view/MotionEvent", "getPressure", NULL, me_getPressure},
     {"android/view/MotionEvent", "getSize", NULL, me_getSize},
+    {"android/view/MotionEvent", "getTouchMajor", NULL, me_getTouchRadius},
+    {"android/view/MotionEvent", "getTouchMinor", NULL, me_getTouchRadius},
+    {"android/view/MotionEvent", "getToolMajor", NULL, me_getTouchRadius},
+    {"android/view/MotionEvent", "getToolMinor", NULL, me_getTouchRadius},
     {"android/view/MotionEvent", "getToolType", NULL, me_getToolType},
     {"android/view/MotionEvent", "getEventTime", NULL, me_getEventTime},
     {"android/view/MotionEvent", "getDownTime", NULL, me_getDownTime},
@@ -1585,13 +1618,15 @@ const JFieldDef jni_field_defs[] = {
     {"android/content/res/Configuration", "densityDpi", cfg_densityDpi},
     {"android/content/res/Configuration", "screenWidthDp", cfg_screenWidthDp},
     {"android/content/res/Configuration", "screenHeightDp", cfg_screenHeightDp},
-    {"android/content/res/Configuration", "smallestScreenWidthDp", cfg_screenHeightDp},
+    {"android/content/res/Configuration", "smallestScreenWidthDp", cfg_smallestScreenWidthDp},
     {"android/content/res/Configuration", "fontScale", cfg_fontScale},
     {"android/content/res/Configuration", "locale", cfg_locale},
     {"android/content/res/Configuration", "mcc", zero_int},
     {"android/content/res/Configuration", "mnc", zero_int},
     {"android/content/pm/ApplicationInfo", "sourceDir", ai_sourceDir},
     {"android/content/pm/ApplicationInfo", "publicSourceDir", ai_sourceDir},
+    {"android/content/pm/ApplicationInfo", "splitSourceDirs", ai_null},
+    {"android/content/pm/ApplicationInfo", "splitPublicSourceDirs", ai_null},
     {"android/content/pm/ApplicationInfo", "nativeLibraryDir", ai_nativeLibraryDir},
     {"android/content/pm/ApplicationInfo", "dataDir", ai_dataDir},
     {"android/content/pm/ApplicationInfo", "flags", ai_flags},

@@ -27,7 +27,7 @@ El cargador toma las librerías originales desde tu propio APK (`libmain.so`, `l
 
 > [!IMPORTANT]
 > **Este repositorio NO incluye ningún archivo del juego (ni `.apk`, ni `.obb`, ni librerías, ni assets).**  
-> Debes aportar tu propia copia legítima del `.apk` (`armeabi-v7a`) y su archivo `.obb` de **Mini Titanes 2**.
+> Debes aportar tu propia copia de **Mini Titanes 2** (`.apk` v1.1.10 y `.obb`).
 
 ---
 
@@ -37,8 +37,8 @@ El cargador toma las librerías originales desde tu propio APK (`libmain.so`, `l
 - **Gráficos acelerados por hardware:** OpenGL ES 3.2 mediante `mesa32` (Nouveau) en modo TATE (vertical).
 - **Autodetección sin renombrar archivos:** Detecta automáticamente cualquier `.apk` de `com.turner.ttgfigures2` en `sdmc:/switch/minititanes2_nx/` y cualquier archivo `.obb` dentro de `sdmc:/switch/minititanes2_nx/obb/`, sin importar su nombre.
 - **Gestión de memoria optimizada (~2 GiB):** Espacio de direcciones `AddressSpace32BitWithoutAlias`, pool separado para mapeos grandes y recuperación automática ante presión de GPU.
-- **Caché en RAM para `.apk` y `.obb`:** Cachea bloques de 128 KB en RAM + *read-ahead* para reducir miles de lecturas pequeñas en microSD y acelerar los tiempos de carga.
-- **Logs limpios:** Silencia por defecto el spam de mensajes de Unity en `debug.log` (configurable desde `config.ini`), manteniendo siempre activos `crash.log` y el registro de arranque.
+- **Caché en RAM para `.apk` y `.obb`:** Cachea bloques de 64 KB (hasta 256 MB) para `open`/`read` y `fopen`/`fread`, manteniendo fijo en RAM el índice ZIP del `.obb` para evitar miles de lecturas en microSD.
+- **Logs limpios:** Silencia por defecto el spam de Unity y de rutas I/O en `debug.log` (configurable desde `config.ini`), manteniendo siempre activos `crash.log` y el registro de arranque.
 - **Control táctil y físico:** Pantalla táctil directa y soporte completo de Joy-Con / Pro Controller con cursor y gestos.
 
 ---
@@ -46,10 +46,10 @@ El cargador toma las librerías originales desde tu propio APK (`libmain.so`, `l
 ## Requisitos
 
 - Nintendo Switch con **Atmosphère**.
-- **Sphaira** (o Homebrew Menu) iniciado con **RAM completa** (*Title Override*).
-- Tu propia copia de **Mini Titanes 2** (`com.turner.ttgfigures2`, v1.1.10) con:
-  - El archivo `.apk` que incluya `lib/armeabi-v7a/`.
-  - Su archivo de expansión `.obb`.
+- Un **forwarder (`.nsp`)** en el menú HOME apuntando a `/switch/minititanes2_nx/minititanes2_nx.nro` (creado con **NSP Forwarder Generator** o **Sphaira**).
+- Tu propia copia de **Mini Titanes 2**:
+  - El `.apk` de Mini Titanes 2 (v1.1.10).
+  - El `.obb` de Mini Titanes 2.
 
 ---
 
@@ -57,8 +57,8 @@ El cargador toma las librerías originales desde tu propio APK (`libmain.so`, `l
 
 1. Descarga `minititanes2_nx.nro` desde la pestaña de **Releases** o desde los artefactos de **GitHub Actions**.
 2. Crea la carpeta `/switch/minititanes2_nx/` en la raíz de tu microSD y coloca `minititanes2_nx.nro` dentro.
-3. Coloca tu `.apk` de Mini Titanes 2 dentro de `sdmc:/switch/minititanes2_nx/` y tu `.obb` dentro de `sdmc:/switch/minititanes2_nx/obb/`.  
-   **No importa el nombre que tengan los archivos `.apk` y `.obb`** mientras correspondan a Mini Titanes 2 (el cargador los detecta automáticamente).
+3. Coloca el `.apk` de Mini Titanes 2 dentro de `sdmc:/switch/minititanes2_nx/` y el `.obb` dentro de `sdmc:/switch/minititanes2_nx/obb/`.  
+   **No importa el nombre de los archivos**: solo pon el `.apk` en `sdmc:/switch/minititanes2_nx/` y el `.obb` dentro de `sdmc:/switch/minititanes2_nx/obb/`.
 
 Estructura de ejemplo en tu tarjeta microSD:
 
@@ -72,15 +72,16 @@ sdmc:/switch/minititanes2_nx/
 
 ---
 
-## Cómo abrirlo con RAM completa (Title Override)
+## Cómo ejecutarlo
 
-Para que **Mini Titanes 2** disponga de toda la memoria y pueda instalar/ejecutar el acceso directo correctamente, **NO lo abras desde el álbum**:
+> [!WARNING]
+> **NO abras `minititanes2_nx.nro` directamente desde el menú Homebrew** (ni desde el álbum ni manteniendo `R`): si lo lanzas desde ahí solo mostrará texto blanco en pantalla y no arrancará el juego.
 
-1. En el menú HOME de Nintendo Switch, selecciona cualquier juego instalado y **mantén presionado el botón `R`** mientras lo abres para entrar al Homebrew Menu / **Sphaira** con **RAM completa**.
-2. Dentro de **Sphaira**, ve a **Homebrew › Mini Titanes 2** y selecciona **Install Forwarder**.
-3. Regresa al menú HOME de tu Switch y abre el ícono nuevo de **Mini Titanes 2** directamente (el forwarder ya corre siempre con RAM completa y el espacio de direcciones de 2 GiB).
+Es **obligatorio** crear e instalar un **forwarder** (acceso directo `.nsp`) en el menú HOME de tu Switch apuntando a `/switch/minititanes2_nx/minititanes2_nx.nro`:
 
-En el primer arranque se descomprimirán los assets internos del APK si es necesario y se extraerán las librerías nativas (verás una barra de progreso verde durante ~1 minuto; los siguientes arranques son directos).
+1. Crea e instala el acceso directo `.nsp` apuntando a `/switch/minititanes2_nx/minititanes2_nx.nro` (por ejemplo usando **NSP Forwarder Generator** o desde **Sphaira** › *Install Forwarder*).
+2. Regresa al **menú HOME** de tu Nintendo Switch y abre el juego desde ese ícono.
+3. En el primer arranque extraerá los datos necesarios (verás una barra de progreso verde) y cargará **Mini Titanes 2**; los siguientes arranques serán directos.
 
 ---
 
@@ -110,6 +111,7 @@ Tras el primer arranque se crea `sdmc:/switch/minititanes2_nx/config.ini`:
 | `[performance]` | `boost_cpu_when_loading` | Sube la CPU a 1785 MHz durante pantallas de carga largas |
 | `[audio]` | `mix_at_48khz` | Mezcla de audio FMOD a 48 kHz (`true`) o 24 kHz (`false`) |
 | `[debug]` | `log_unity` | `false` por defecto; ponlo en `true` si necesitas guardar logs de Unity en `debug.log` |
+| `[debug]` | `log_io` | `false` por defecto; ponlo en `true` si necesitas trazar rutas `[io]` / `[path]` en `debug.log` |
 | `[debug]` | `gl_selftest`, `profile_long_frames`, `boot_log_on_screen`, `log_sounds` | Herramientas de diagnóstico (opcionales) |
 
 Si ocurre algún fallo, revisa `debug.log` y `crash.log` dentro de `sdmc:/switch/minititanes2_nx/`.
